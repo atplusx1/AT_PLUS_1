@@ -1,0 +1,8 @@
+// The user's own Supabase project. The publishable (anon) key is safe in browser code.
+export const SUPABASE_URL = "https://wfebqbxzjcpinliwbenk.supabase.co";
+export const SUPABASE_PUBLISHABLE_KEY: string =
+  (import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined) ?? "";
+
+export const CONTACT_EMAIL = "info@atplus1.com";
+export const BRAND = "AT_PLUS_1";
+export const TAGLINE = "Think Deep. Create Smart.";

@@ -1,0 +1,294 @@
+import { queryOptions } from "@tanstack/react-query";
+import type { L } from "./preferences";
+import { supabase } from "./supabase";
+import {
+  FALLBACK_FAQS,
+  FALLBACK_PACKAGES,
+  FALLBACK_PORTFOLIO,
+  FALLBACK_SERVICES,
+} from "./content-defaults";
+
+export type Service = {
+  id: string;
+  slug: string;
+  title: L;
+  summary: L;
+  description: L;
+  category: string;
+  icon: string;
+  features: L[];
+};
+
+export type PortfolioItem = {
+  id: string;
+  title: L;
+  description: L;
+  category: string;
+  image: string | null;
+  url: string | null;
+  tags: string[];
+  client: L | null;
+};
+
+export type Review = {
+  id: string;
+  name: string;
+  role: L | null;
+  rating: number;
+  comment: L;
+};
+
+export type Package = {
+  id: string;
+  key: string;
+  name: L;
+  description: L;
+  price: number | null;
+  currency: string;
+  features: L[];
+  popular: boolean;
+  delivery: L | null;
+};
+
+export type Faq = { id: string; question: L; answer: L };
+
+type Row = Record<string, unknown>;
+
+const text = (v: unknown): string | undefined => {
+  if (typeof v === "string" && v.trim()) return v.trim();
+  if (typeof v === "number") return String(v);
+  return undefined;
+};
+
+/** Reads a bilingual value from `<base>_ar` / `<base>_en`, or a single `<base>` column. */
+export function loc(row: Row, ...bases: string[]): L | null {
+  for (const base of bases) {
+    const plain = row[base];
+    if (plain && typeof plain === "object" && !Array.isArray(plain)) {
+      const o = plain as Row;
+      const ar = text(o["ar"]);
+      const en = text(o["en"]);
+      if (ar || en) return { ar: ar ?? en ?? "", en: en ?? ar ?? "" };
+    }
+    const ar = text(row[`${base}_ar`]);
+    const en = text(row[`${base}_en`]);
+    const single = text(plain);
+    if (ar || en || single) {
+      return { ar: ar ?? single ?? en ?? "", en: en ?? single ?? ar ?? "" };
+    }
+  }
+  return null;
+}
+
+const toArray = (v: unknown): unknown[] => {
+  if (Array.isArray(v)) return v;
+  if (typeof v === "string" && v.trim()) {
+    try {
+      const parsed: unknown = JSON.parse(v);
+      if (Array.isArray(parsed)) return parsed;
+    } catch {
+      // not JSON: treat as a line- or comma-separated list
+    }
+    return v
+      .split(/\n|,|،/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  return [];
+};
+
+export function locList(row: Row, base: string): L[] {
+  const ar = toArray(row[`${base}_ar`]).map(text);
+  const en = toArray(row[`${base}_en`]).map(text);
+  if (ar.length || en.length) {
+    const out: L[] = [];
+    for (let i = 0; i < Math.max(ar.length, en.length); i++) {
+      const a = ar[i];
+      const e = en[i];
+      if (a || e) out.push({ ar: a ?? e ?? "", en: e ?? a ?? "" });
+    }
+    return out;
+  }
+  const out: L[] = [];
+  for (const item of toArray(row[base])) {
+    if (item && typeof item === "object") {
+      const l = loc({ v: item }, "v") ?? loc(item as Row, "text", "title", "name");
+      if (l) out.push(l);
+    } else {
+      const s = text(item);
+      if (s) out.push({ ar: s, en: s });
+    }
+  }
+  return out;
+}
+
+const empty: L = { ar: "", en: "" };
+const rowId = (row: Row, i: number) => text(row["id"]) ?? String(i);
+const visible = (row: Row) =>
+  row["is_active"] !== false && row["is_published"] !== false && row["is_visible"] !== false;
+const order = (row: Row) => {
+  const v = row["sort_order"] ?? row["display_order"] ?? row["order_index"] ?? row["position"];
+  return typeof v === "number" ? v : Number.MAX_SAFE_INTEGER;
+};
+const slugify = (s: string) =>
+  s
+    .toLowerCase()
+    .trim()
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-|-$/g, "");
+
+export function mapService(row: Row, i: number): Service {
+  const title = loc(row, "title", "name") ?? empty;
+  const description = loc(row, "description", "details", "content") ?? empty;
+  return {
+    id: rowId(row, i),
+    slug: text(row["slug"]) ?? (slugify(title.en) || rowId(row, i)),
+    title,
+    summary: loc(row, "summary", "short_description", "excerpt") ?? description,
+    description,
+    category: text(row["category"]) ?? "other",
+    icon: text(row["icon"]) ?? "Sparkles",
+    features: locList(row, "features"),
+  };
+}
+
+export function mapPortfolio(row: Row, i: number): PortfolioItem {
+  return {
+    id: rowId(row, i),
+    title: loc(row, "title", "name") ?? empty,
+    description: loc(row, "description", "summary") ?? empty,
+    category: text(row["category"]) ?? "other",
+    image: text(row["image_url"]) ?? text(row["cover_url"]) ?? text(row["thumbnail_url"]) ?? null,
+    url: text(row["project_url"]) ?? text(row["live_url"]) ?? text(row["url"]) ?? null,
+    tags: toArray(row["tags"] ?? row["technologies"])
+      .map(text)
+      .filter((t): t is string => Boolean(t)),
+    client: loc(row, "client", "client_name"),
+  };
+}
+
+export function mapReview(row: Row, i: number): Review {
+  const rating = Number(row["rating"] ?? row["stars"] ?? 5);
+  return {
+    id: rowId(row, i),
+    name: text(row["name"]) ?? text(row["client_name"]) ?? text(row["author_name"]) ?? "—",
+    role: loc(row, "role", "position", "company", "job_title"),
+    rating: Number.isFinite(rating) ? Math.min(5, Math.max(1, Math.round(rating))) : 5,
+    comment: loc(row, "comment", "content", "review", "message", "body") ?? empty,
+  };
+}
+
+export function mapPackage(row: Row, i: number): Package {
+  const name = loc(row, "name", "title") ?? empty;
+  const rawPrice = row["price"] ?? row["starting_price"] ?? row["price_from"];
+  const price = rawPrice === null || rawPrice === undefined || rawPrice === "" ? null : Number(rawPrice);
+  return {
+    id: rowId(row, i),
+    key: (text(row["slug"]) ?? text(row["key"]) ?? name.en).toLowerCase(),
+    name,
+    description: loc(row, "description", "summary") ?? empty,
+    price: price !== null && Number.isFinite(price) && price > 0 ? price : null,
+    currency: text(row["currency"]) ?? "USD",
+    features: locList(row, "features"),
+    popular: row["is_popular"] === true || row["is_featured"] === true,
+    delivery: loc(row, "delivery_time", "delivery", "duration"),
+  };
+}
+
+export function mapFaq(row: Row, i: number): Faq {
+  return {
+    id: rowId(row, i),
+    question: loc(row, "question", "title") ?? empty,
+    answer: loc(row, "answer", "content", "body") ?? empty,
+  };
+}
+
+/** The app's rule: an empty (or unreachable) table shows the curated defaults instead. */
+export function orFallback<T>(rows: T[] | null | undefined, fallback: T[]): T[] {
+  return rows && rows.length > 0 ? rows : fallback;
+}
+
+async function readTable<T>(
+  table: string,
+  map: (row: Row, i: number) => T,
+  fallback: T[],
+  options: { approvedOnly?: boolean } = {},
+): Promise<T[]> {
+  if (!supabase) return fallback;
+  try {
+    let query = supabase.from(table).select("*");
+    if (options.approvedOnly) query = query.eq("is_approved", true);
+    const { data, error } = await query;
+    if (error) {
+      console.error(`[content] ${table}: ${error.message}`);
+      return fallback;
+    }
+    const rows = ((data ?? []) as Row[])
+      .filter(visible)
+      .sort((a, b) => order(a) - order(b))
+      .map(map);
+    return orFallback(rows, fallback);
+  } catch (err) {
+    console.error(`[content] ${table}`, err);
+    return fallback;
+  }
+}
+
+const staleTime = 5 * 60 * 1000;
+
+export const servicesQuery = queryOptions({
+  queryKey: ["services"],
+  queryFn: () => readTable("services", mapService, FALLBACK_SERVICES),
+  staleTime,
+});
+
+export const portfolioQuery = queryOptions({
+  queryKey: ["portfolio_items"],
+  queryFn: () => readTable("portfolio_items", mapPortfolio, FALLBACK_PORTFOLIO),
+  staleTime,
+});
+
+// Only approved reviews are ever shown; there are no invented reviews as a fallback.
+export const reviewsQuery = queryOptions({
+  queryKey: ["reviews", "approved"],
+  queryFn: () => readTable<Review>("reviews", mapReview, [], { approvedOnly: true }),
+  staleTime,
+});
+
+export const packagesQuery = queryOptions({
+  queryKey: ["packages"],
+  queryFn: () => readTable("packages", mapPackage, FALLBACK_PACKAGES),
+  staleTime,
+});
+
+export const faqsQuery = queryOptions({
+  queryKey: ["faqs"],
+  queryFn: () => readTable("faqs", mapFaq, FALLBACK_FAQS),
+  staleTime,
+});
+
+export const CATEGORY_LABELS: Record<string, L> = {
+  web: { ar: "مواقع الويب", en: "Websites" },
+  ecommerce: { ar: "التجارة الإلكترونية", en: "E-commerce" },
+  apps: { ar: "تطبيقات وأنظمة", en: "Apps & Systems" },
+  design: { ar: "التصميم", en: "Design" },
+  marketing: { ar: "التسويق الرقمي", en: "Digital Marketing" },
+  support: { ar: "الدعم والصيانة", en: "Support" },
+  other: { ar: "أخرى", en: "Other" },
+};
+
+export function categoryLabel(key: string): L {
+  return CATEGORY_LABELS[key] ?? { ar: key, en: key };
+}
+
+export function formatPrice(price: number, currency: string, lang: "ar" | "en") {
+  try {
+    return new Intl.NumberFormat(lang === "ar" ? "ar-EG-u-nu-latn" : "en-US", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 0,
+    }).format(price);
+  } catch {
+    return `${price} ${currency}`;
+  }
+}

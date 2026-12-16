@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- Routing is TanStack Router (file routes in `src/routes`), not React Router: the stack is fixed.
+- Data comes from the user's own Supabase project through the single client in `src/lib/supabase.ts` (URL and publishable key in `src/lib/config.ts`); the client is `null` until the key is set, so every caller handles that case.
+- Table reads go through `readTable` in `src/lib/content.ts`, which maps loosely named columns (`<field>_ar` / `<field>_en` or a single `<field>`) and falls back to `src/lib/content-defaults.ts`: the real column names were not known when it was written.
+- All visible text is bilingual via `usePrefs()` (`tr(ar, en)` for UI strings, `pick({ ar, en })` for content); never hard-code a single-language string in a component. Use logical Tailwind classes (`ms-`, `ps-`, `start-`, `text-start`) so RTL and LTR both work.
+- Language and theme live in `src/lib/preferences.tsx` (localStorage, applied before paint by the boot script in `__root.tsx`); SSR always renders Arabic + dark.
