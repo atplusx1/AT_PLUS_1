@@ -120,10 +120,10 @@ export function ReviewCard({ review }: { review: Review }) {
       <blockquote className="mt-4 flex-1 text-sm leading-loose text-foreground">“{pick(review.comment)}”</blockquote>
       <figcaption className="mt-5 flex items-center gap-3">
         <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-cta-gradient text-sm font-bold text-on-brand">
-          {review.name.trim().charAt(0).toUpperCase()}
+          {(review.name.trim() || tr("عميل", "Client")).charAt(0).toUpperCase()}
         </span>
         <span className="min-w-0">
-          <span className="block truncate text-sm font-bold text-foreground">{review.name}</span>
+          <span className="block truncate text-sm font-bold text-foreground">{review.name.trim() || tr("عميل", "Client")}</span>
           {review.role ? <span className="block truncate text-xs text-muted-foreground">{pick(review.role)}</span> : null}
         </span>
       </figcaption>

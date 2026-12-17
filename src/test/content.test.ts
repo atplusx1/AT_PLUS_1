@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { contactSchema } from "@/lib/contact";
-import { loc, mapReview, orFallback } from "@/lib/content";
+import { loc, mapFaq, mapPackage, mapPortfolio, mapReview, mapService, orFallback } from "@/lib/content";
 
 describe("content rules", () => {
   it("shows the default data when a table is empty", () => {
@@ -21,6 +21,34 @@ describe("content rules", () => {
   it("keeps review ratings between 1 and 5", () => {
     expect(mapReview({ rating: 9, name: "A" }, 0).rating).toBe(5);
     expect(mapReview({ rating: 0, name: "A" }, 0).rating).toBe(1);
+  });
+});
+
+describe("rows shaped like the real tables", () => {
+  it("reads a service from title and summary columns", () => {
+    const s = mapService({ id: "1", title_ar: "تطوير", title_en: "Web Development", summary_ar: "ملخص", summary_en: "Summary" }, 0);
+    expect(s.title).toEqual({ ar: "تطوير", en: "Web Development" });
+    expect(s.description).toEqual({ ar: "ملخص", en: "Summary" });
+    expect(s.slug).toBe("web-development");
+  });
+
+  it("reads a portfolio item from single-language columns", () => {
+    const p = mapPortfolio({ id: "1", title: "Shop", summary: "Online store", category: "ecommerce", image_url: "https://x/y.png", live_url: "https://shop.example" }, 0);
+    expect(p.title.en).toBe("Shop");
+    expect(p.description.ar).toBe("Online store");
+    expect(p.url).toBe("https://shop.example");
+  });
+
+  it("turns a package's delivery_days into a delivery time", () => {
+    const pkg = mapPackage({ id: "1", name: "Starter", price: 299, features: ["One page"], delivery_days: 7 }, 0);
+    expect(pkg.delivery).toEqual({ ar: "7 أيام", en: "7 days" });
+    expect(pkg.price).toBe(299);
+    expect(mapPackage({ id: "2", name: "Custom", price: null }, 1).delivery).toBeNull();
+  });
+
+  it("reads a review without a name column and a bilingual faq", () => {
+    expect(mapReview({ id: "1", comment: "Great", rating: 5, is_approved: true }, 0).name).toBe("");
+    expect(mapFaq({ id: "1", question_ar: "س", question_en: "Q", answer_ar: "ج", answer_en: "A" }, 0).answer.en).toBe("A");
   });
 });
 

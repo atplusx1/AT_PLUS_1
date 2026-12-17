@@ -139,12 +139,14 @@ const slugify = (s: string) =>
 
 export function mapService(row: Row, i: number): Service {
   const title = loc(row, "title", "name") ?? empty;
-  const description = loc(row, "description", "details", "content") ?? empty;
+  // The services table holds title_ar/en and summary_ar/en only, so the summary doubles as the description.
+  const summary = loc(row, "summary", "short_description", "excerpt");
+  const description = loc(row, "description", "details", "content") ?? summary ?? empty;
   return {
     id: rowId(row, i),
     slug: text(row["slug"]) ?? (slugify(title.en) || rowId(row, i)),
     title,
-    summary: loc(row, "summary", "short_description", "excerpt") ?? description,
+    summary: summary ?? description,
     description,
     category: text(row["category"]) ?? "other",
     icon: text(row["icon"]) ?? "Sparkles",
@@ -171,11 +173,21 @@ export function mapReview(row: Row, i: number): Review {
   const rating = Number(row["rating"] ?? row["stars"] ?? 5);
   return {
     id: rowId(row, i),
-    name: text(row["name"]) ?? text(row["client_name"]) ?? text(row["author_name"]) ?? "—",
+    // The reviews table has no name column (only client_id), so the card shows a generic label.
+    name: text(row["name"]) ?? text(row["client_name"]) ?? text(row["author_name"]) ?? "",
     role: loc(row, "role", "position", "company", "job_title"),
     rating: Number.isFinite(rating) ? Math.min(5, Math.max(1, Math.round(rating))) : 5,
     comment: loc(row, "comment", "content", "review", "message", "body") ?? empty,
   };
+}
+
+/** packages.delivery_days is a number of days; shown as "7 أيام" / "7 days". */
+export function deliveryFromDays(value: unknown): L | null {
+  const days = Number(value);
+  if (value === null || value === undefined || value === "" || !Number.isFinite(days) || days <= 0) return null;
+  const n = Math.round(days);
+  const ar = n === 1 ? "يوم واحد" : n === 2 ? "يومان" : n <= 10 ? `${n} أيام` : `${n} يومًا`;
+  return { ar, en: n === 1 ? "1 day" : `${n} days` };
 }
 
 export function mapPackage(row: Row, i: number): Package {
@@ -191,7 +203,7 @@ export function mapPackage(row: Row, i: number): Package {
     currency: text(row["currency"]) ?? "USD",
     features: locList(row, "features"),
     popular: row["is_popular"] === true || row["is_featured"] === true,
-    delivery: loc(row, "delivery_time", "delivery", "duration"),
+    delivery: loc(row, "delivery_time", "delivery", "duration") ?? deliveryFromDays(row["delivery_days"]),
   };
 }
 
