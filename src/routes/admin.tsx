@@ -32,6 +32,8 @@ export const Route = createFileRoute("/admin")({
   component: AdminDashboard,
 });
 
+const ADMIN_EMAIL = "atplusx1@gmail.com";
+
 const adminNav = [
   ["overview", "الرئيسية", LayoutDashboard],
   ["clients", "إدارة العملاء", Users],
@@ -57,6 +59,7 @@ function AdminDashboard() {
   const [dashboard, setDashboard] = useState<AdminDashboardData | null>(null);
   const [dataError, setDataError] = useState<string | null>(null);
   const [loadingData, setLoadingData] = useState(true);
+  const allowedEmail = session?.user.email?.trim().toLowerCase() === ADMIN_EMAIL;
   const title = adminNav.find((item) => item[0] === active)?.[1] ?? "الرئيسية";
   const displayName =
     typeof session?.user.user_metadata["full_name"] === "string"
@@ -69,7 +72,7 @@ function AdminDashboard() {
   }, [loading, navigate, session]);
 
   const refresh = useCallback(async () => {
-    if (!session) return null;
+    if (!session || !allowedEmail) return null;
     try {
       const next = await loadAdminDashboard(session.user.id);
       setDashboard(next);
@@ -82,7 +85,7 @@ function AdminDashboard() {
     } finally {
       setLoadingData(false);
     }
-  }, [session]);
+  }, [allowedEmail, session]);
 
   useEffect(() => {
     if (!session) return;
@@ -123,6 +126,25 @@ function AdminDashboard() {
         dir="rtl"
       >
         جارٍ التحقق من الحساب...
+      </div>
+    );
+  }
+  if (!allowedEmail) {
+    return (
+      <div
+        className="grid min-h-screen place-items-center bg-[#070914] px-5 text-center text-white"
+        dir="rtl"
+      >
+        <div>
+          <ShieldCheck className="mx-auto size-10 text-[#75daf8]" />
+          <h1 className="mt-4 text-xl font-bold">هذا الحساب غير مصرح له بدخول لوحة الإدارة</h1>
+          <p className="mt-2 text-sm text-slate-400">
+            سجّل الدخول بالبريد المخصص للإدارة، ويجب أن يكون له دور admin أو super_admin في Supabase.
+          </p>
+          <Link to="/login" className="mt-5 inline-flex rounded-xl bg-white/10 px-4 py-2 text-sm">
+            تسجيل الدخول
+          </Link>
+        </div>
       </div>
     );
   }
