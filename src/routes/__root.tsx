@@ -17,6 +17,7 @@ import { AuthLinkNotice } from "../components/auth-link-notice";
 import { RouteNotFound } from "../components/sections";
 import { PREFS_BOOT_SCRIPT, PreferencesProvider } from "../lib/preferences";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { AuthProvider } from "../lib/auth";
 
 function NotFoundComponent() {
   return <RouteNotFound />;
@@ -114,20 +115,26 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const isPortal = pathname === "/account" || pathname.startsWith("/account/") || pathname === "/admin" || pathname.startsWith("/admin/");
+  const isPortal =
+    pathname === "/account" ||
+    pathname.startsWith("/account/") ||
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/");
 
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <PreferencesProvider>
-        <div className="flex min-h-screen flex-col">
-          {!isPortal ? <Navbar /> : null}
-          <main className="flex-1">
-            {!isPortal ? <AuthLinkNotice /> : null}
-            <Outlet />
-          </main>
-          {!isPortal ? <Footer /> : null}
-        </div>
+        <AuthProvider>
+          <div className="flex min-h-screen flex-col">
+            {!isPortal ? <Navbar /> : null}
+            <main className="flex-1">
+              {!isPortal ? <AuthLinkNotice /> : null}
+              <Outlet />
+            </main>
+            {!isPortal ? <Footer /> : null}
+          </div>
+        </AuthProvider>
       </PreferencesProvider>
     </QueryClientProvider>
   );

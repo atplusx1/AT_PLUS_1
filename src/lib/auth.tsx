@@ -1,29 +1,71 @@
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import type { L } from "./preferences";
 
-export function useSession() {
+type SessionState = {
+  session: Session | null;
+  loading: boolean;
+  error: string | null;
+};
+
+const SessionContext = createContext<SessionState>({
+  session: null,
+  loading: true,
+  error: null,
+});
+
+export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!supabase) {
       setLoading(false);
       return;
     }
+
+    let receivedAuthEvent = false;
     const { data } = supabase.auth.onAuthStateChange((_event, next) => {
+      receivedAuthEvent = true;
       setSession(next);
       setLoading(false);
+      setError(null);
     });
-    void supabase.auth.getSession().then(({ data: current }) => {
-      setSession(current.session);
-      setLoading(false);
-    });
+
+    void supabase.auth
+      .getSession()
+      .then(({ data: current, error: sessionError }) => {
+        if (receivedAuthEvent) return;
+        if (sessionError) {
+          console.error("[auth] failed to restore session", sessionError);
+          setError(sessionError.message);
+        }
+        setSession(current.session);
+        setLoading(false);
+      })
+      .catch((sessionError: unknown) => {
+        if (receivedAuthEvent) return;
+        console.error("[auth] failed to restore session", sessionError);
+        setError(
+          sessionError instanceof Error ? sessionError.message : "Could not restore the session.",
+        );
+        setLoading(false);
+      });
+
     return () => data.subscription.unsubscribe();
   }, []);
 
-  return { session, loading };
+  return (
+    <SessionContext.Provider value={{ session, loading, error }}>
+      {children}
+    </SessionContext.Provider>
+  );
+}
+
+export function useSession() {
+  return useContext(SessionContext);
 }
 
 export const NOT_CONFIGURED: L = {
@@ -34,7 +76,10 @@ export const NOT_CONFIGURED: L = {
 export function authErrorMessage(message: string): L {
   const m = message.toLowerCase();
   if (m.includes("invalid login credentials"))
-    return { ar: "البريد الإلكتروني أو كلمة المرور غير صحيحة.", en: "Incorrect email or password." };
+    return {
+      ar: "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+      en: "Incorrect email or password.",
+    };
   if (m.includes("email not confirmed"))
     return {
       ar: "لم يتم تأكيد بريدك الإلكتروني بعد. افتح رسالة التأكيد أولًا.",
@@ -81,7 +126,10 @@ export function authLinkOutcome(params: string): AuthLinkOutcome {
   if (q.get("access_token") && q.get("type") === "signup")
     return {
       tone: "success",
-      message: { ar: "تم تأكيد بريدك الإلكتروني وتفعيل حسابك.", en: "Your email is confirmed and your account is active." },
+      message: {
+        ar: "تم تأكيد بريدك الإلكتروني وتفعيل حسابك.",
+        en: "Your email is confirmed and your account is active.",
+      },
     };
   return null;
 }

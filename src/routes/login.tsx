@@ -29,7 +29,10 @@ function Login() {
     setUnconfirmed(false);
     setResent(false);
     if (!email.trim() || !password) {
-      setError({ ar: "اكتب البريد الإلكتروني وكلمة المرور.", en: "Enter your email and password." });
+      setError({
+        ar: "اكتب البريد الإلكتروني وكلمة المرور.",
+        en: "Enter your email and password.",
+      });
       return;
     }
     if (!supabase) {
@@ -37,14 +40,34 @@ function Login() {
       return;
     }
     setBusy(true);
-    const { error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const { data, error: authError } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
     setBusy(false);
     if (authError) {
       setError(authErrorMessage(authError.message));
       setUnconfirmed(authError.message.toLowerCase().includes("email not confirmed"));
       return;
     }
-    void navigate({ to: "/account" });
+    if (!data.session) {
+      setError({
+        ar: "لم ينشئ Supabase جلسة تسجيل دخول. حاول مرة أخرى.",
+        en: "Supabase did not create a sign-in session. Please try again.",
+      });
+      return;
+    }
+
+    const { data: stored, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError || !stored.session) {
+      console.error("[login] signed-in session could not be restored", sessionError);
+      setError({
+        ar: "تم التحقق من الحساب لكن تعذّر استعادة الجلسة. تحقق من إعدادات تخزين الجلسة في المتصفح وحاول مرة أخرى.",
+        en: "The account was verified, but the session could not be restored. Check browser session storage and try again.",
+      });
+      return;
+    }
+    await navigate({ to: "/account" });
   };
 
   // A visitor whose confirmation email was lost or expired can ask for a new one here.
@@ -80,22 +103,49 @@ function Login() {
       }
     >
       <form onSubmit={onSubmit} noValidate className="grid gap-5">
-        <Field id="email" type="email" dir="ltr" label={tr("البريد الإلكتروني", "Email")} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+        <Field
+          id="email"
+          type="email"
+          dir="ltr"
+          label={tr("البريد الإلكتروني", "Email")}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          autoComplete="email"
+        />
         <div>
-          <Field id="password" type="password" dir="ltr" label={tr("كلمة المرور", "Password")} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
-          <Link to="/forgot-password" className="mt-2 inline-block text-xs font-semibold text-primary hover:underline">
+          <Field
+            id="password"
+            type="password"
+            dir="ltr"
+            label={tr("كلمة المرور", "Password")}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+          />
+          <Link
+            to="/forgot-password"
+            className="mt-2 inline-block text-xs font-semibold text-primary hover:underline"
+          >
             {tr("نسيت كلمة المرور؟", "Forgot your password?")}
           </Link>
         </div>
         {error ? <Notice tone="error">{pick(error)}</Notice> : null}
         {unconfirmed ? (
-          <button type="button" disabled={busy} onClick={() => void resend()} className={btn("outline", "md", "w-full")}>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void resend()}
+            className={btn("outline", "md", "w-full")}
+          >
             {tr("إعادة إرسال رسالة التأكيد", "Resend confirmation email")}
           </button>
         ) : null}
         {resent ? (
           <Notice tone="success">
-            {tr("أرسلنا رسالة تأكيد جديدة إلى بريدك. افتحها واضغط على الرابط.", "We sent a new confirmation email. Open it and click the link.")}
+            {tr(
+              "أرسلنا رسالة تأكيد جديدة إلى بريدك. افتحها واضغط على الرابط.",
+              "We sent a new confirmation email. Open it and click the link.",
+            )}
           </Notice>
         ) : null}
         <button type="submit" disabled={busy} className={btn("primary", "md", "w-full")}>
