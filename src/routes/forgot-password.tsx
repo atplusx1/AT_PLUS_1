@@ -44,7 +44,7 @@ function ForgotPassword() {
 
   if (sent) {
     return (
-      <AuthShell title={tr("تحقق من بريدك الإلكتروني", "Check your email")} subtitle={tr("أرسلنا لك رابط الاستعادة.", "We sent you a reset link.")} footer={back}>
+      <AuthShell title={tr("تحقق من بريدك الإلكتروني", "Check your email")} subtitle={tr("الرابط يصل للحسابات المسجلة فقط.", "The link only goes to registered accounts.")} footer={back}>
         <div className="text-center" role="status">
           <MailCheck className="mx-auto size-14 text-success" aria-hidden="true" />
           <p className="mt-4 text-sm leading-loose text-muted-foreground">

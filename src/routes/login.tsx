@@ -20,10 +20,14 @@ function Login() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<L | null>(null);
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  const [resent, setResent] = useState(false);
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    setUnconfirmed(false);
+    setResent(false);
     if (!email.trim() || !password) {
       setError({ ar: "اكتب البريد الإلكتروني وكلمة المرور.", en: "Enter your email and password." });
       return;
@@ -37,9 +41,29 @@ function Login() {
     setBusy(false);
     if (authError) {
       setError(authErrorMessage(authError.message));
+      setUnconfirmed(authError.message.toLowerCase().includes("email not confirmed"));
       return;
     }
     void navigate({ to: "/" });
+  };
+
+  // A visitor whose confirmation email was lost or expired can ask for a new one here.
+  const resend = async () => {
+    if (!supabase) return;
+    setBusy(true);
+    const { error: authError } = await supabase.auth.resend({
+      type: "signup",
+      email: email.trim(),
+      options: { emailRedirectTo: window.location.origin },
+    });
+    setBusy(false);
+    if (authError) {
+      setError(authErrorMessage(authError.message));
+      return;
+    }
+    setError(null);
+    setUnconfirmed(false);
+    setResent(true);
   };
 
   return (
@@ -64,6 +88,16 @@ function Login() {
           </Link>
         </div>
         {error ? <Notice tone="error">{pick(error)}</Notice> : null}
+        {unconfirmed ? (
+          <button type="button" disabled={busy} onClick={() => void resend()} className={btn("outline", "md", "w-full")}>
+            {tr("إعادة إرسال رسالة التأكيد", "Resend confirmation email")}
+          </button>
+        ) : null}
+        {resent ? (
+          <Notice tone="success">
+            {tr("أرسلنا رسالة تأكيد جديدة إلى بريدك. افتحها واضغط على الرابط.", "We sent a new confirmation email. Open it and click the link.")}
+          </Notice>
+        ) : null}
         <button type="submit" disabled={busy} className={btn("primary", "md", "w-full")}>
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
           {tr("تسجيل الدخول", "Sign in")}
