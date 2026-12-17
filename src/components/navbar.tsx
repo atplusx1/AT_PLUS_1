@@ -98,10 +98,9 @@ export function Navbar() {
             <div className="hidden items-center gap-2 sm:flex">{controls}</div>
             <div className="hidden items-center gap-2 lg:flex">
               {session ? (
-                <button type="button" onClick={signOut} className={btn("ghost", "sm")}>
-                  <LogOut className="size-4" aria-hidden="true" />
-                  {tr("تسجيل الخروج", "Sign out")}
-                </button>
+                <Link to="/account" className={btn("ghost", "sm")}>
+                  {tr("حسابي", "My account")}
+                </Link>
               ) : (
                 <Link to="/login" className={btn("ghost", "sm")}>
                   {tr("تسجيل الدخول", "Sign in")}

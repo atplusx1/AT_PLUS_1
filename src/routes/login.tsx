@@ -44,7 +44,7 @@ function Login() {
       setUnconfirmed(authError.message.toLowerCase().includes("email not confirmed"));
       return;
     }
-    void navigate({ to: "/" });
+    void navigate({ to: "/account" });
   };
 
   // A visitor whose confirmation email was lost or expired can ask for a new one here.

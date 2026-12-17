@@ -3,6 +3,7 @@ import {
   Outlet,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -112,18 +113,20 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const isPortal = pathname === "/account" || pathname.startsWith("/account/") || pathname === "/admin" || pathname.startsWith("/admin/");
 
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <PreferencesProvider>
         <div className="flex min-h-screen flex-col">
-          <Navbar />
+          {!isPortal ? <Navbar /> : null}
           <main className="flex-1">
-            <AuthLinkNotice />
+            {!isPortal ? <AuthLinkNotice /> : null}
             <Outlet />
           </main>
-          <Footer />
+          {!isPortal ? <Footer /> : null}
         </div>
       </PreferencesProvider>
     </QueryClientProvider>
