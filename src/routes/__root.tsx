@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { Footer } from "../components/footer";
 import { Navbar } from "../components/navbar";
+import { AuthLinkNotice } from "../components/auth-link-notice";
 import { RouteNotFound } from "../components/sections";
 import { PREFS_BOOT_SCRIPT, PreferencesProvider } from "../lib/preferences";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -119,6 +120,7 @@ function RootComponent() {
         <div className="flex min-h-screen flex-col">
           <Navbar />
           <main className="flex-1">
+            <AuthLinkNotice />
             <Outlet />
           </main>
           <Footer />

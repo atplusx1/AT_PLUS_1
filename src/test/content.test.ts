@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { authLinkOutcome } from "@/lib/auth";
 import { contactSchema } from "@/lib/contact";
 import { loc, mapFaq, mapPackage, mapPortfolio, mapReview, mapService, orFallback } from "@/lib/content";
 
@@ -62,5 +63,20 @@ describe("contact form rules", () => {
   it("rejects an invalid email and a too-short message", () => {
     expect(contactSchema.safeParse({ ...valid, email: "nope" }).success).toBe(false);
     expect(contactSchema.safeParse({ ...valid, message: "hi" }).success).toBe(false);
+  });
+});
+
+describe("emailed link results", () => {
+  it("reports an expired or used confirmation link", () => {
+    expect(authLinkOutcome("error=access_denied&error_code=otp_expired&error_description=x")?.tone).toBe("error");
+  });
+
+  it("reports a confirmed sign-up", () => {
+    expect(authLinkOutcome("access_token=abc&type=signup&")?.tone).toBe("success");
+  });
+
+  it("stays quiet on an ordinary visit and on a password recovery link", () => {
+    expect(authLinkOutcome("&")).toBeNull();
+    expect(authLinkOutcome("access_token=abc&type=recovery")).toBeNull();
   });
 });

@@ -54,3 +54,34 @@ export function authErrorMessage(message: string): L {
     };
   return { ar: "حدث خطأ غير متوقع. حاول مرة أخرى.", en: "Something went wrong. Please try again." };
 }
+
+export type AuthLinkOutcome = { tone: "error" | "success"; message: L } | null;
+
+/** Reads what an emailed link brought back in the address: a failure, or a confirmed sign-up. */
+export function authLinkOutcome(params: string): AuthLinkOutcome {
+  const q = new URLSearchParams(params);
+  const code = q.get("error_code") ?? "";
+  if (code || q.get("error")) {
+    if (code === "otp_expired" || code === "access_denied" || q.get("error") === "access_denied")
+      return {
+        tone: "error",
+        message: {
+          ar: "رابط التأكيد غير صالح أو انتهت صلاحيته، أو تم استخدامه من قبل. إن كان حسابك مفعّلًا فسجّل الدخول، وإلا أنشئ الحساب مرة أخرى ليصلك رابط جديد.",
+          en: "This confirmation link is invalid, expired or already used. If your account is active, sign in; otherwise sign up again to get a new link.",
+        },
+      };
+    return {
+      tone: "error",
+      message: {
+        ar: "تعذّر إكمال العملية من هذا الرابط. حاول مرة أخرى.",
+        en: "This link could not be completed. Please try again.",
+      },
+    };
+  }
+  if (q.get("access_token") && q.get("type") === "signup")
+    return {
+      tone: "success",
+      message: { ar: "تم تأكيد بريدك الإلكتروني وتفعيل حسابك.", en: "Your email is confirmed and your account is active." },
+    };
+  return null;
+}
