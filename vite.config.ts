@@ -15,4 +15,11 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  vite: {
+    server: {
+      allowedHosts: [
+        "9f9df2f4-861c-473c-b400-871ed977ed10--8080.westus3.adcproxy.io",
+      ],
+    },
+  },
 });

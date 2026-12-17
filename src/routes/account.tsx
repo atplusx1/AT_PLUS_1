@@ -173,6 +173,8 @@ function AccountDashboard() {
             error={dataError}
             loading={loadingData}
             userId={session.user.id}
+            email={session.user.email ?? ""}
+            authName={displayName}
             refresh={() => void refresh()}
             setActive={setActive}
           />
@@ -244,6 +246,8 @@ function PortalContent({
   error,
   loading,
   userId,
+  email,
+  authName,
   refresh,
   setActive,
 }: {
@@ -252,6 +256,8 @@ function PortalContent({
   error: string | null;
   loading: boolean;
   userId: string;
+  email: string;
+  authName: string;
   refresh: () => void;
   setActive: (value: string) => void;
 }) {
@@ -281,6 +287,7 @@ function PortalContent({
   }
   if (!data) return null;
 
+  const visibleError = [error, ...data.warnings].filter(Boolean).join(" · ");
   const unreadCount = data.notifications.filter(
     (notification) => notification.is_read === false,
   ).length;
@@ -294,9 +301,9 @@ function PortalContent({
   if (active === "overview") {
     return (
       <div className="mx-auto max-w-[1500px]">
-        {error ? (
+        {visibleError ? (
           <p className="mb-4 rounded-xl border border-amber-300/20 bg-amber-300/5 p-3 text-sm text-amber-200">
-            {error}
+            {visibleError}
           </p>
         ) : null}
         <section className="rounded-2xl border border-white/[0.08] bg-gradient-to-l from-[#17112f] via-[#11182a] to-[#0d1b29] p-5 sm:p-7">
@@ -306,7 +313,9 @@ function PortalContent({
           <h2 className="mt-2 text-2xl font-extrabold sm:text-3xl">
             {data.profile?.full_name
               ? `${tr("أهلًا", "Welcome")}, ${data.profile.full_name}`
-              : tr("مرحبًا بك", "Welcome")}
+              : authName
+                ? `${tr("أهلًا", "Welcome")}, ${authName}`
+                : tr("مرحبًا بك", "Welcome")}
           </h2>
           <p className="mt-2 text-sm text-slate-400">
             {data.profile?.account_status ?? tr("حالة الحساب غير محددة", "Account status not set")}
@@ -383,7 +392,7 @@ function PortalContent({
       <DataPage
         title={tr("طلباتي", "My requests")}
         empty={tr("لا توجد طلبات مرتبطة بحسابك.", "No requests are linked to your account.")}
-        error={error}
+        error={visibleError}
       >
         {data.requests.map((request) => (
           <DataRow
@@ -402,7 +411,7 @@ function PortalContent({
       <DataPage
         title={tr("مشروعاتي", "My projects")}
         empty={tr("لا توجد مشروعات مرتبطة بحسابك.", "No projects are linked to your account.")}
-        error={error}
+        error={visibleError}
       >
         {data.projects.map((project) => (
           <DataRow
@@ -422,7 +431,7 @@ function PortalContent({
       <DataPage
         title={tr("الإشعارات", "Notifications")}
         empty={tr("لا توجد إشعارات.", "No notifications.")}
-        error={error}
+        error={visibleError}
       >
         {data.notifications.map((notification) => (
           <DataRow
@@ -441,7 +450,7 @@ function PortalContent({
       <DataPage
         title={tr("المدفوعات", "Payments")}
         empty={tr("لا توجد مدفوعات مرتبطة بحسابك.", "No payments are linked to your account.")}
-        error={error}
+        error={visibleError}
       >
         {data.payments.map((payment) => (
           <DataRow
@@ -463,7 +472,7 @@ function PortalContent({
           "لا توجد رسائل مرتبطة بطلباتك أو مشروعاتك.",
           "No messages are linked to your requests or projects.",
         )}
-        error={error}
+        error={visibleError}
       >
         {data.messages.map((message) => (
           <DataRow
@@ -489,7 +498,7 @@ function PortalContent({
           "لا توجد تسليمات مرتبطة بمشروعاتك.",
           "No deliveries are linked to your projects.",
         )}
-        error={error}
+        error={visibleError}
       >
         {data.deliveries.map((delivery) => (
           <div key={delivery.id}>
@@ -523,7 +532,7 @@ function PortalContent({
       <DataPage
         title={tr("التقييمات", "Reviews")}
         empty={tr("لا توجد تقييمات مرتبطة بمشروعاتك.", "No reviews are linked to your projects.")}
-        error={error}
+        error={visibleError}
       >
         {data.reviews.map((review) => (
           <DataRow
@@ -544,16 +553,14 @@ function PortalContent({
       <DataPage
         title={tr("الملف الشخصي", "Profile")}
         empty={tr("لا يوجد ملف شخصي مرتبط بهذا الحساب.", "No profile is linked to this account.")}
-        error={error}
+        error={visibleError}
       >
-        {data.profile ? (
-          <DataRow
-            title={data.profile.full_name}
-            detail={data.profile.phone ?? ""}
-            status={data.profile.account_status ?? ""}
-            date={data.profile.created_at}
-          />
-        ) : null}
+        <DataRow
+          title={data.profile?.full_name ?? authName}
+          detail={[data.profile?.phone, email].filter(Boolean).join(" · ")}
+          status={data.profile?.account_status ?? ""}
+          date={data.profile?.created_at ?? null}
+        />
       </DataPage>
     );
   }

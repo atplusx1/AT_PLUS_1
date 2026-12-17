@@ -1,12 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { L } from "./preferences";
 import { supabase } from "./supabase";
-import {
-  FALLBACK_FAQS,
-  FALLBACK_PACKAGES,
-  FALLBACK_PORTFOLIO,
-  FALLBACK_SERVICES,
-} from "./content-defaults";
 
 export type Service = {
   id: string;
@@ -44,7 +38,7 @@ export type Package = {
   name: L;
   description: L;
   price: number | null;
-  currency: string;
+  currency: string | null;
   features: L[];
   popular: boolean;
   delivery: L | null;
@@ -148,7 +142,7 @@ export function mapService(row: Row, i: number): Service {
     title,
     summary: summary ?? description,
     description,
-    category: text(row["category"]) ?? "other",
+    category: text(row["category"]) ?? "",
     icon: text(row["icon"]) ?? "Sparkles",
     features: locList(row, "features"),
   };
@@ -159,7 +153,7 @@ export function mapPortfolio(row: Row, i: number): PortfolioItem {
     id: rowId(row, i),
     title: loc(row, "title", "name") ?? empty,
     description: loc(row, "description", "summary") ?? empty,
-    category: text(row["category"]) ?? "other",
+    category: text(row["category"]) ?? "",
     image: text(row["image_url"]) ?? text(row["cover_url"]) ?? text(row["thumbnail_url"]) ?? null,
     url: text(row["project_url"]) ?? text(row["live_url"]) ?? text(row["url"]) ?? null,
     tags: toArray(row["tags"] ?? row["technologies"])
@@ -200,7 +194,7 @@ export function mapPackage(row: Row, i: number): Package {
     name,
     description: loc(row, "description", "summary") ?? empty,
     price: price !== null && Number.isFinite(price) && price > 0 ? price : null,
-    currency: text(row["currency"]) ?? "USD",
+    currency: text(row["currency"]) ?? null,
     features: locList(row, "features"),
     popular: row["is_popular"] === true || row["is_featured"] === true,
     delivery: loc(row, "delivery_time", "delivery", "duration") ?? deliveryFromDays(row["delivery_days"]),
@@ -215,67 +209,57 @@ export function mapFaq(row: Row, i: number): Faq {
   };
 }
 
-/** The app's rule: an empty (or unreachable) table shows the curated defaults instead. */
-export function orFallback<T>(rows: T[] | null | undefined, fallback: T[]): T[] {
-  return rows && rows.length > 0 ? rows : fallback;
-}
-
 async function readTable<T>(
   table: string,
   map: (row: Row, i: number) => T,
-  fallback: T[],
   options: { approvedOnly?: boolean } = {},
 ): Promise<T[]> {
-  if (!supabase) return fallback;
-  try {
-    let query = supabase.from(table).select("*");
-    if (options.approvedOnly) query = query.eq("is_approved", true);
-    const { data, error } = await query;
-    if (error) {
-      console.error(`[content] ${table}: ${error.message}`);
-      return fallback;
-    }
-    const rows = ((data ?? []) as Row[])
-      .filter(visible)
-      .sort((a, b) => order(a) - order(b))
-      .map(map);
-    return orFallback(rows, fallback);
-  } catch (err) {
-    console.error(`[content] ${table}`, err);
-    return fallback;
+  if (!supabase) {
+    throw new Error("Supabase is not configured; site content cannot be loaded.");
   }
+  let query = supabase.from(table).select("*");
+  if (options.approvedOnly) query = query.eq("is_approved", true);
+  const { data, error } = await query;
+  if (error) {
+    console.error(`[content] ${table}: ${error.message}`);
+    throw new Error(`Failed to load ${table}: ${error.message}`);
+  }
+  return ((data ?? []) as Row[])
+    .filter(visible)
+    .sort((a, b) => order(a) - order(b))
+    .map(map);
 }
 
 const staleTime = 5 * 60 * 1000;
 
 export const servicesQuery = queryOptions({
   queryKey: ["services"],
-  queryFn: () => readTable("services", mapService, FALLBACK_SERVICES),
+  queryFn: () => readTable("services", mapService),
   staleTime,
 });
 
 export const portfolioQuery = queryOptions({
   queryKey: ["portfolio_items"],
-  queryFn: () => readTable("portfolio_items", mapPortfolio, FALLBACK_PORTFOLIO),
+  queryFn: () => readTable("portfolio_items", mapPortfolio),
   staleTime,
 });
 
 // Only approved reviews are ever shown; there are no invented reviews as a fallback.
 export const reviewsQuery = queryOptions({
   queryKey: ["reviews", "approved"],
-  queryFn: () => readTable<Review>("reviews", mapReview, [], { approvedOnly: true }),
+  queryFn: () => readTable<Review>("reviews", mapReview, { approvedOnly: true }),
   staleTime,
 });
 
 export const packagesQuery = queryOptions({
   queryKey: ["packages"],
-  queryFn: () => readTable("packages", mapPackage, FALLBACK_PACKAGES),
+  queryFn: () => readTable("packages", mapPackage),
   staleTime,
 });
 
 export const faqsQuery = queryOptions({
   queryKey: ["faqs"],
-  queryFn: () => readTable("faqs", mapFaq, FALLBACK_FAQS),
+  queryFn: () => readTable("faqs", mapFaq),
   staleTime,
 });
 
@@ -293,14 +277,13 @@ export function categoryLabel(key: string): L {
   return CATEGORY_LABELS[key] ?? { ar: key, en: key };
 }
 
-export function formatPrice(price: number, currency: string, lang: "ar" | "en") {
+export function formatPrice(price: number, currency: string | null, lang: "ar" | "en") {
   try {
     return new Intl.NumberFormat(lang === "ar" ? "ar-EG-u-nu-latn" : "en-US", {
-      style: "currency",
-      currency,
+      ...(currency ? { style: "currency" as const, currency } : {}),
       maximumFractionDigits: 0,
     }).format(price);
   } catch {
-    return `${price} ${currency}`;
+    return currency ? `${price} ${currency}` : String(price);
   }
 }

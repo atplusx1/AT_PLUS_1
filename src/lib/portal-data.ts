@@ -93,6 +93,7 @@ export type ClientDashboardData = {
   messages: ClientMessage[];
   revisions: ClientRevision[];
   reviews: ClientReview[];
+  warnings: string[];
 };
 
 export type AdminDashboardData = {
@@ -120,6 +121,12 @@ function throwIfError(error: { message: string } | null) {
 
 export async function loadClientDashboard(userId: string): Promise<ClientDashboardData> {
   const client = requireSupabase();
+  const warnings: string[] = [];
+  const recordError = (table: string, error: { message: string } | null) => {
+    if (!error) return;
+    console.error(`[client portal] ${table}: ${error.message}`);
+    warnings.push(`${table}: ${error.message}`);
+  };
   const [profile, requests, projects, payments, notifications, reviews] = await Promise.all([
     client
       .from("profiles")
@@ -152,15 +159,15 @@ export async function loadClientDashboard(userId: string): Promise<ClientDashboa
       .eq("client_id", userId)
       .order("created_at", { ascending: false }),
   ]);
-  throwIfError(profile.error);
-  throwIfError(requests.error);
-  throwIfError(projects.error);
-  throwIfError(payments.error);
-  throwIfError(notifications.error);
-  throwIfError(reviews.error);
+  recordError("profiles", profile.error);
+  recordError("requests", requests.error);
+  recordError("projects", projects.error);
+  recordError("payments", payments.error);
+  recordError("notifications", notifications.error);
+  recordError("reviews", reviews.error);
 
-  const requestRows = (requests.data ?? []) as ClientRequest[];
-  const projectRows = (projects.data ?? []) as ClientProject[];
+  const requestRows = (requests.error ? [] : (requests.data ?? [])) as ClientRequest[];
+  const projectRows = (projects.error ? [] : (projects.data ?? [])) as ClientProject[];
   const requestIds = requestRows.map((request) => request.id);
   const projectIds = projectRows.map((project) => project.id);
   const [deliveries, revisions, requestMessages, projectMessages] = await Promise.all([
@@ -193,30 +200,31 @@ export async function loadClientDashboard(userId: string): Promise<ClientDashboa
           .order("created_at", { ascending: false })
       : Promise.resolve({ data: [], error: null }),
   ]);
-  throwIfError(deliveries.error);
-  throwIfError(revisions.error);
-  throwIfError(requestMessages.error);
-  throwIfError(projectMessages.error);
+  recordError("deliveries", deliveries.error);
+  recordError("revisions", revisions.error);
+  recordError("messages(requests)", requestMessages.error);
+  recordError("messages(projects)", projectMessages.error);
   const messageMap = new Map<string, ClientMessage>();
   for (const message of [
-    ...(requestMessages.data ?? []),
-    ...(projectMessages.data ?? []),
+    ...(requestMessages.error ? [] : (requestMessages.data ?? [])),
+    ...(projectMessages.error ? [] : (projectMessages.data ?? [])),
   ] as ClientMessage[]) {
     messageMap.set(message.id, message);
   }
 
   return {
-    profile: profile.data as ClientProfile | null,
+    profile: (profile.error ? null : profile.data) as ClientProfile | null,
     requests: requestRows,
     projects: projectRows,
-    payments: (payments.data ?? []) as ClientPayment[],
-    notifications: (notifications.data ?? []) as ClientNotification[],
-    deliveries: (deliveries.data ?? []) as ClientDelivery[],
+    payments: (payments.error ? [] : (payments.data ?? [])) as ClientPayment[],
+    notifications: (notifications.error ? [] : (notifications.data ?? [])) as ClientNotification[],
+    deliveries: (deliveries.error ? [] : (deliveries.data ?? [])) as ClientDelivery[],
     messages: [...messageMap.values()].sort((a, b) =>
       (b.created_at ?? "").localeCompare(a.created_at ?? ""),
     ),
-    revisions: (revisions.data ?? []) as ClientRevision[],
-    reviews: (reviews.data ?? []) as ClientReview[],
+    revisions: (revisions.error ? [] : (revisions.data ?? [])) as ClientRevision[],
+    reviews: (reviews.error ? [] : (reviews.data ?? [])) as ClientReview[],
+    warnings,
   };
 }
 

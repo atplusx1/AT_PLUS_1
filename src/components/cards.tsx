@@ -16,9 +16,11 @@ export function ServiceCard({ service }: { service: Service }) {
       <span className="inline-flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary transition-colors group-hover:bg-cta-gradient group-hover:text-on-brand">
         <Icon name={service.icon} className="size-6" />
       </span>
-      <span className="mt-4 text-xs font-semibold text-brand-violet dark:text-brand-cyan">
-        {pick(categoryLabel(service.category))}
-      </span>
+      {service.category ? (
+        <span className="mt-4 text-xs font-semibold text-brand-violet dark:text-brand-cyan">
+          {pick(categoryLabel(service.category))}
+        </span>
+      ) : null}
       <h3 className="mt-1.5 text-lg font-bold text-foreground">{pick(service.title)}</h3>
       <p className="mt-2 flex-1 text-sm leading-relaxed text-muted-foreground">{pick(service.summary)}</p>
       <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
@@ -72,9 +74,11 @@ export function PortfolioCard({ item, index }: { item: PortfolioItem; index: num
             </div>
           </div>
         )}
-        <span className="absolute start-4 top-4 rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-semibold text-foreground backdrop-blur">
-          {pick(categoryLabel(item.category))}
-        </span>
+        {item.category ? (
+          <span className="absolute start-4 top-4 rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-semibold text-foreground backdrop-blur">
+            {pick(categoryLabel(item.category))}
+          </span>
+        ) : null}
       </div>
       <div className="flex flex-1 flex-col p-6">
         <h3 className="text-lg font-bold text-foreground">{title}</h3>

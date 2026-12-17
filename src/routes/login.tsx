@@ -3,7 +3,7 @@ import { Loader2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { AuthShell } from "@/components/auth-shell";
 import { btn, Field, Notice } from "@/components/ui-kit";
-import { authErrorMessage, NOT_CONFIGURED } from "@/lib/auth";
+import { authErrorMessage, NOT_CONFIGURED, useSession } from "@/lib/auth";
 import { usePrefs, type L } from "@/lib/preferences";
 import { seo } from "@/lib/seo";
 import { supabase } from "@/lib/supabase";
@@ -15,6 +15,7 @@ export const Route = createFileRoute("/login")({
 
 function Login() {
   const { tr, pick } = usePrefs();
+  const { error: sessionLoadError } = useSession();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -129,7 +130,14 @@ function Login() {
             {tr("نسيت كلمة المرور؟", "Forgot your password?")}
           </Link>
         </div>
-        {error ? <Notice tone="error">{pick(error)}</Notice> : null}
+        {error ? (
+          <Notice tone="error">{pick(error)}</Notice>
+        ) : sessionLoadError ? (
+          <Notice tone="error">
+            {tr("تعذّر استعادة جلسة تسجيل الدخول: ", "Could not restore the sign-in session: ")}
+            {sessionLoadError}
+          </Notice>
+        ) : null}
         {unconfirmed ? (
           <button
             type="button"

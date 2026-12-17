@@ -37,7 +37,7 @@ function Portfolio() {
   const { q = "", category } = Route.useSearch();
   const navigate = Route.useNavigate();
 
-  const categories = [...new Set(items.map((i) => i.category))];
+  const categories = [...new Set(items.map((i) => i.category).filter(Boolean))];
   const active = category && categories.includes(category) ? category : undefined;
   const term = q.trim().toLowerCase();
   const shown = items.filter((item) => {

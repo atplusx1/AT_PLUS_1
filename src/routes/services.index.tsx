@@ -30,7 +30,7 @@ function Services() {
   const { tr, pick } = usePrefs();
   const { data: services } = useSuspenseQuery(servicesQuery);
   const { category } = Route.useSearch();
-  const categories = [...new Set(services.map((s) => s.category))];
+  const categories = [...new Set(services.map((s) => s.category).filter(Boolean))];
   const active = category && categories.includes(category) ? category : undefined;
   const shown = active ? services.filter((s) => s.category === active) : services;
 

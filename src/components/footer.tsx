@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Mail } from "lucide-react";
 import { CONTACT_EMAIL, TAGLINE } from "@/lib/config";
 import { servicesQuery } from "@/lib/content";
-import { FALLBACK_SERVICES } from "@/lib/content-defaults";
 import { LEGAL_DOCS } from "@/lib/legal";
 import { usePrefs } from "@/lib/preferences";
 import { NAV_LINKS } from "@/lib/site";
@@ -13,8 +12,8 @@ const linkClass = "text-sm text-muted-foreground transition-colors hover:text-pr
 
 export function Footer() {
   const { tr, pick } = usePrefs();
-  const { data } = useQuery(servicesQuery);
-  const services = (data ?? FALLBACK_SERVICES).slice(0, 6);
+  const { data, isError } = useQuery(servicesQuery);
+  const services = (data ?? []).slice(0, 6);
 
   return (
     <footer className="relative border-t border-border bg-card/40">
@@ -48,6 +47,11 @@ export function Footer() {
         <div>
           <h3 className="text-sm font-bold text-foreground">{tr("خدماتنا", "Services")}</h3>
           <ul className="mt-4 grid gap-2.5">
+            {isError ? (
+              <li role="status" className="text-sm text-muted-foreground">
+                {tr("تعذر تحميل الخدمات.", "Services could not be loaded.")}
+              </li>
+            ) : null}
             {services.map((s) => (
               <li key={s.id}>
                 <Link to="/services/$slug" params={{ slug: s.slug }} className={linkClass}>

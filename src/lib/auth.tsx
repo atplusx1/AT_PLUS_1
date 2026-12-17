@@ -26,9 +26,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    let receivedAuthEvent = false;
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => {
-      receivedAuthEvent = true;
+    let receivedAuthMutation = false;
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
+      if (event !== "INITIAL_SESSION") receivedAuthMutation = true;
       setSession(next);
       setLoading(false);
       setError(null);
@@ -37,7 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void supabase.auth
       .getSession()
       .then(({ data: current, error: sessionError }) => {
-        if (receivedAuthEvent) return;
+        if (receivedAuthMutation) return;
         if (sessionError) {
           console.error("[auth] failed to restore session", sessionError);
           setError(sessionError.message);
@@ -46,7 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setLoading(false);
       })
       .catch((sessionError: unknown) => {
-        if (receivedAuthEvent) return;
+        if (receivedAuthMutation) return;
         console.error("[auth] failed to restore session", sessionError);
         setError(
           sessionError instanceof Error ? sessionError.message : "Could not restore the session.",

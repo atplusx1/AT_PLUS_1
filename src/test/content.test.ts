@@ -1,18 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { authLinkOutcome } from "@/lib/auth";
 import { contactSchema } from "@/lib/contact";
-import { loc, mapFaq, mapPackage, mapPortfolio, mapReview, mapService, orFallback } from "@/lib/content";
+import { loc, mapFaq, mapPackage, mapPortfolio, mapReview, mapService } from "@/lib/content";
 
 describe("content rules", () => {
-  it("shows the default data when a table is empty", () => {
-    expect(orFallback([], ["default"])).toEqual(["default"]);
-    expect(orFallback(null, ["default"])).toEqual(["default"]);
-  });
-
-  it("shows the table's rows when it has any", () => {
-    expect(orFallback(["row"], ["default"])).toEqual(["row"]);
-  });
-
   it("reads bilingual columns and falls back to the other language", () => {
     expect(loc({ title_ar: "عنوان", title_en: "Title" }, "title")).toEqual({ ar: "عنوان", en: "Title" });
     expect(loc({ title: "Only" }, "title")).toEqual({ ar: "Only", en: "Only" });
@@ -31,6 +22,7 @@ describe("rows shaped like the real tables", () => {
     expect(s.title).toEqual({ ar: "تطوير", en: "Web Development" });
     expect(s.description).toEqual({ ar: "ملخص", en: "Summary" });
     expect(s.slug).toBe("web-development");
+    expect(mapService({ title: "Unknown category" }, 1).category).toBe("");
   });
 
   it("reads a portfolio item from single-language columns", () => {
@@ -45,6 +37,7 @@ describe("rows shaped like the real tables", () => {
     expect(pkg.delivery).toEqual({ ar: "7 أيام", en: "7 days" });
     expect(pkg.price).toBe(299);
     expect(mapPackage({ id: "2", name: "Custom", price: null }, 1).delivery).toBeNull();
+    expect(mapPackage({ id: "3", name: "No currency", price: 99 }, 2).currency).toBeNull();
   });
 
   it("reads a review without a name column and a bilingual faq", () => {

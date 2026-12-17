@@ -49,7 +49,9 @@ function ServiceDetail() {
               <span className="inline-flex size-14 items-center justify-center rounded-2xl bg-cta-gradient text-on-brand">
                 <Icon name={service.icon} className="size-7" />
               </span>
-              <p className="mt-5 text-sm font-semibold text-primary">{pick(categoryLabel(service.category))}</p>
+              {service.category ? (
+                <p className="mt-5 text-sm font-semibold text-primary">{pick(categoryLabel(service.category))}</p>
+              ) : null}
               <h1 className="mt-2 text-4xl leading-tight font-extrabold tracking-tight text-foreground sm:text-5xl">{title}</h1>
               <p className="mt-5 text-lg leading-loose text-muted-foreground">{pick(service.summary)}</p>
               <p className="mt-4 leading-loose text-muted-foreground">{pick(service.description)}</p>
