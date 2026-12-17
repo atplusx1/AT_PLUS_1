@@ -22,10 +22,12 @@ function Signup() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<L | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [alreadyRegistered, setAlreadyRegistered] = useState(false);
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    setAlreadyRegistered(false);
     const cleanEmail = email.trim();
     if (name.trim().length < 2) return setError({ ar: "اكتب اسمك الكامل.", en: "Enter your full name." });
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail))
@@ -36,13 +38,15 @@ function Signup() {
     if (!supabase) return setError(NOT_CONFIGURED);
 
     setBusy(true);
-    const { error: authError } = await supabase.auth.signUp({
+    const { data, error: authError } = await supabase.auth.signUp({
       email: cleanEmail,
       password,
       options: { emailRedirectTo: window.location.origin, data: { full_name: name.trim() } },
     });
     setBusy(false);
     if (authError) return setError(authErrorMessage(authError.message));
+    // An address that already has an active account comes back with no identities and gets no email.
+    if (data.user && (data.user.identities ?? []).length === 0) return setAlreadyRegistered(true);
     setSentTo(cleanEmail);
   };
 
@@ -90,6 +94,17 @@ function Signup() {
         <Field id="password" type="password" dir="ltr" label={tr("كلمة المرور", "Password")} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
         <Field id="confirm" type="password" dir="ltr" label={tr("تأكيد كلمة المرور", "Confirm password")} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
         {error ? <Notice tone="error">{pick(error)}</Notice> : null}
+        {alreadyRegistered ? (
+          <Notice tone="error">
+            {tr(
+              "هذا البريد الإلكتروني له حساب مفعّل بالفعل، لذلك لن تصلك رسالة تأكيد جديدة.",
+              "This email already has an active account, so no new confirmation email will be sent.",
+            )}{" "}
+            <Link to="/login" className="font-semibold underline">
+              {tr("تسجيل الدخول", "Sign in")}
+            </Link>
+          </Notice>
+        ) : null}
         <button type="submit" disabled={busy} className={btn("primary", "md", "w-full")}>
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
           {tr("إنشاء الحساب", "Create account")}
