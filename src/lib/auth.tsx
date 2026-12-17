@@ -93,6 +93,20 @@ export function authErrorMessage(message: string): L {
       ar: "محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى.",
       en: "Too many attempts. Please wait a moment and try again.",
     };
+  if (
+    m.includes("error sending confirmation email") ||
+    m.includes("email provider") ||
+    m.includes("smtp")
+  )
+    return {
+      ar: "تعذّر إرسال رسالة التفعيل. يجب مراجعة إعدادات البريد SMTP في مشروع Supabase.",
+      en: "The confirmation email could not be sent. Check the SMTP email settings in the Supabase project.",
+    };
+  if (m.includes("failed to fetch") || m.includes("network"))
+    return {
+      ar: "تعذّر الاتصال بخدمة Supabase. تحقق من اتصال الإنترنت وإعدادات المشروع ثم حاول مرة أخرى.",
+      en: "Could not reach Supabase. Check the internet connection and project settings, then try again.",
+    };
   if (m.includes("password"))
     return {
       ar: "كلمة المرور لا تستوفي الشروط. استخدم 8 أحرف على الأقل.",

@@ -1,9 +1,9 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Loader2, MailCheck } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { AuthShell } from "@/components/auth-shell";
 import { btn, Field, Notice } from "@/components/ui-kit";
-import { authErrorMessage, NOT_CONFIGURED } from "@/lib/auth";
+import { authErrorMessage, NOT_CONFIGURED, useSession } from "@/lib/auth";
 import { usePrefs, type L } from "@/lib/preferences";
 import { seo } from "@/lib/seo";
 import { supabase } from "@/lib/supabase";
@@ -15,6 +15,8 @@ export const Route = createFileRoute("/signup")({
 
 function Signup() {
   const { tr, pick } = usePrefs();
+  const { session } = useSession();
+  const navigate = useNavigate();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -23,6 +25,14 @@ function Signup() {
   const [error, setError] = useState<L | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [alreadyRegistered, setAlreadyRegistered] = useState(false);
+  const [resent, setResent] = useState(false);
+  const [pendingAccountUserId, setPendingAccountUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (pendingAccountUserId && session?.user.id === pendingAccountUserId) {
+      void navigate({ to: "/account" });
+    }
+  }, [navigate, pendingAccountUserId, session]);
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -38,16 +48,60 @@ function Signup() {
     if (!supabase) return setError(NOT_CONFIGURED);
 
     setBusy(true);
-    const { data, error: authError } = await supabase.auth.signUp({
-      email: cleanEmail,
-      password,
-      options: { emailRedirectTo: window.location.origin, data: { full_name: name.trim() } },
-    });
-    setBusy(false);
-    if (authError) return setError(authErrorMessage(authError.message));
-    // An address that already has an active account comes back with no identities and gets no email.
-    if (data.user && (data.user.identities ?? []).length === 0) return setAlreadyRegistered(true);
-    setSentTo(cleanEmail);
+    try {
+      const { data, error: authError } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password,
+        options: { emailRedirectTo: window.location.origin, data: { full_name: name.trim() } },
+      });
+      if (authError) {
+        setError(authErrorMessage(authError.message));
+        return;
+      }
+      if (!data.user) {
+        setError({ ar: "لم يتم إنشاء الحساب. حاول مرة أخرى.", en: "The account was not created. Please try again." });
+        return;
+      }
+      // An address that already has an active account comes back with no identities and gets no email.
+      if ((data.user.identities ?? []).length === 0) {
+        setAlreadyRegistered(true);
+        return;
+      }
+      if (data.session) {
+        setPendingAccountUserId(data.session.user.id);
+        return;
+      }
+      setSentTo(cleanEmail);
+    } catch (error) {
+      console.error("[signup] request failed", error);
+      setError(authErrorMessage(error instanceof Error ? error.message : "network error"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resendConfirmation = async () => {
+    if (!supabase || !sentTo) return;
+    setBusy(true);
+    setError(null);
+    setResent(false);
+    try {
+      const { error: resendError } = await supabase.auth.resend({
+        type: "signup",
+        email: sentTo,
+        options: { emailRedirectTo: window.location.origin },
+      });
+      if (resendError) {
+        setError(authErrorMessage(resendError.message));
+        return;
+      }
+      setResent(true);
+    } catch (error) {
+      console.error("[signup] confirmation resend failed", error);
+      setError(authErrorMessage(error instanceof Error ? error.message : "network error"));
+    } finally {
+      setBusy(false);
+    }
   };
 
   if (sentTo) {
@@ -64,12 +118,27 @@ function Signup() {
         <div className="text-center" role="status">
           <MailCheck className="mx-auto size-14 text-success" aria-hidden="true" />
           <p className="mt-4 text-sm leading-loose text-muted-foreground">
-            {tr("أرسلنا رابط تأكيد إلى", "We sent a confirmation link to")}{" "}
+            {tr("تم إنشاء الحساب، وطلبنا من Supabase إرسال رابط التفعيل إلى", "Your account was created, and Supabase was asked to send an activation link to")}{" "}
             <strong className="text-foreground" dir="ltr">
               {sentTo}
             </strong>
-            {tr(". افتح الرسالة واضغط على الرابط لتفعيل حسابك ثم سجّل الدخول.", ". Open the email and click the link to activate your account, then sign in.")}
+            {tr(". راجع البريد الوارد والرسائل غير المرغوب فيها. إذا لم تصل الرسالة، راجع إعدادات SMTP في Supabase.", ". Check your inbox and spam folder. If it does not arrive, review the Supabase SMTP settings.")}
           </p>
+          {error ? <Notice tone="error">{pick(error)}</Notice> : null}
+          {resent ? (
+            <Notice tone="success">
+              {tr("قُبل طلب إعادة الإرسال من Supabase. تحقق من البريد والرسائل غير المرغوب فيها.", "Supabase accepted the resend request. Check your inbox and spam folder.")}
+            </Notice>
+          ) : null}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void resendConfirmation()}
+            className={btn("outline", "md", "mt-5 w-full")}
+          >
+            {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+            {tr("إعادة إرسال رابط التفعيل", "Resend activation link")}
+          </button>
         </div>
       </AuthShell>
     );

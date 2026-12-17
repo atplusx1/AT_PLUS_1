@@ -11,7 +11,7 @@ vi.mock("@/lib/supabase", () => ({
   supabase: { auth: authMocks },
 }));
 
-import { AuthProvider, useSession } from "@/lib/auth";
+import { authErrorMessage, AuthProvider, useSession } from "@/lib/auth";
 
 function SessionStatus() {
   const { session, loading } = useSession();
@@ -57,5 +57,9 @@ describe("AuthProvider", () => {
       resolveSession({ data: { session: null }, error: null });
     });
     expect(screen.getByText("client-1")).toBeInTheDocument();
+  });
+
+  it("explains when Supabase cannot send the confirmation email", () => {
+    expect(authErrorMessage("Error sending confirmation email").ar).toContain("SMTP");
   });
 });
