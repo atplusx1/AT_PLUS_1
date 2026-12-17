@@ -28,7 +28,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     let receivedAuthMutation = false;
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
-      if (event !== "INITIAL_SESSION") receivedAuthMutation = true;
+      if (event === "INITIAL_SESSION") return;
+      receivedAuthMutation = true;
       setSession(next);
       setLoading(false);
       setError(null);

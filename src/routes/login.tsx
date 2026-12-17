@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { AuthShell } from "@/components/auth-shell";
 import { btn, Field, Notice } from "@/components/ui-kit";
 import { authErrorMessage, NOT_CONFIGURED, useSession } from "@/lib/auth";
@@ -15,7 +15,7 @@ export const Route = createFileRoute("/login")({
 
 function Login() {
   const { tr, pick } = usePrefs();
-  const { error: sessionLoadError } = useSession();
+  const { session, error: sessionLoadError } = useSession();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -23,6 +23,13 @@ function Login() {
   const [error, setError] = useState<L | null>(null);
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [resent, setResent] = useState(false);
+  const [pendingAccountUserId, setPendingAccountUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (pendingAccountUserId && session?.user.id === pendingAccountUserId) {
+      void navigate({ to: "/account" });
+    }
+  }, [navigate, pendingAccountUserId, session]);
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -68,7 +75,7 @@ function Login() {
       });
       return;
     }
-    await navigate({ to: "/account" });
+    setPendingAccountUserId(stored.session.user.id);
   };
 
   // A visitor whose confirmation email was lost or expired can ask for a new one here.
@@ -156,8 +163,8 @@ function Login() {
             )}
           </Notice>
         ) : null}
-        <button type="submit" disabled={busy} className={btn("primary", "md", "w-full")}>
-          {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+        <button type="submit" disabled={busy || pendingAccountUserId !== null} className={btn("primary", "md", "w-full")}>
+          {busy || pendingAccountUserId !== null ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
           {tr("تسجيل الدخول", "Sign in")}
         </button>
       </form>
