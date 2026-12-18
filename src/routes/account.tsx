@@ -97,6 +97,7 @@ function AccountDashboard() {
     } catch (error) {
       console.error("[client portal] failed to subscribe to realtime updates", error);
       setDataError(error instanceof Error ? error.message : "تعذّر الاتصال بالتحديثات الفورية.");
+      return undefined;
     }
   }, [projectIdsKey, refresh, requestIdsKey, session]);
 
@@ -128,7 +129,7 @@ function AccountDashboard() {
             onClick={() => setMobileOpen(false)}
             aria-label="إغلاق القائمة"
           />
-          <aside className="absolute inset-y-0 end-0 w-[280px] border-s border-white/10 bg-[#0d1020] px-4 py-5">
+          <aside className="absolute inset-y-0 end-0 flex w-[280px] max-w-[86vw] flex-col border-s border-white/10 bg-[#0d1020] px-4 py-5">
             <SidebarContent
               active={active}
               setActive={(value) => {
@@ -208,7 +209,7 @@ function SidebarContent({
   const { tr } = usePrefs();
   return (
     <>
-      <Link to="/" className="flex items-center gap-3 px-2">
+      <Link to="/" className="flex shrink-0 items-center gap-3 px-2">
         <div className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-[#61dafb] to-[#7c5cff] text-sm font-black text-[#090c18] shadow-[0_0_24px_rgba(97,218,251,.18)]">
           AT
         </div>
@@ -217,7 +218,7 @@ function SidebarContent({
           <div className="mt-0.5 text-[10px] text-slate-500">CLIENT PORTAL</div>
         </div>
       </Link>
-      <nav className="mt-7 flex-1 space-y-1 overflow-y-auto pr-1">
+      <nav className="mt-7 min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pe-1 [scrollbar-width:thin]">
         {clientNav.map(([key, ar, en, Icon]) => (
           <button
             key={key}
@@ -231,7 +232,7 @@ function SidebarContent({
       </nav>
       <button
         onClick={onSignOut}
-        className="mt-3 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-400 hover:bg-red-400/10 hover:text-red-300"
+        className="mt-3 flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-400 hover:bg-red-400/10 hover:text-red-300"
       >
         <LogOut className="size-[17px]" />
         تسجيل الخروج

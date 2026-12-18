@@ -205,7 +205,7 @@ function AdminDashboard() {
             onClick={() => setMobileOpen(false)}
             aria-label="إغلاق القائمة"
           />
-          <aside className="absolute inset-y-0 end-0 w-[280px] border-s border-white/10 bg-[#0a0d19] px-3 py-5">
+          <aside className="absolute inset-y-0 end-0 flex w-[280px] max-w-[86vw] flex-col border-s border-white/10 bg-[#0a0d19] px-3 py-5">
             <AdminSidebar
               active={active}
               setActive={(value) => {
@@ -268,7 +268,7 @@ function AdminSidebar({
 }) {
   return (
     <>
-      <Link to="/" className="flex items-center gap-3 px-3">
+      <Link to="/" className="flex shrink-0 items-center gap-3 px-3">
         <div className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-[#61dafb] to-[#7c5cff] text-sm font-black text-[#090c18]">
           AT
         </div>
@@ -279,7 +279,7 @@ function AdminSidebar({
           </div>
         </div>
       </Link>
-      <nav className="mt-6 flex-1 space-y-1 overflow-y-auto pe-1">
+      <nav className="mt-6 min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pe-1 [scrollbar-width:thin]">
         {adminNav.map(([key, label, Icon]) => (
           <button
             key={key}
@@ -293,7 +293,7 @@ function AdminSidebar({
       </nav>
       <button
         onClick={onSignOut}
-        className="mt-3 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-400 hover:bg-red-400/10 hover:text-red-300"
+        className="mt-3 flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-400 hover:bg-red-400/10 hover:text-red-300"
       >
         <LogOut className="size-[17px]" />
         تسجيل الخروج
@@ -370,7 +370,9 @@ function AdminContent({ active, data }: { active: string; data: AdminDashboardDa
                 detail={row.detail}
                 status={row.status}
                 date={row.date}
-                progress={"progress" in row ? row.progress : undefined}
+                {...("progress" in row && typeof row.progress === "number"
+                  ? { progress: row.progress }
+                  : {})}
               />
             ))}
           </div>

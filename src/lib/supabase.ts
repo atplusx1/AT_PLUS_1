@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./config";
+import { clockSafeFetch } from "./session-clock";
 
 const isBrowser = typeof window !== "undefined";
 
@@ -16,6 +17,7 @@ export const supabase: SupabaseClient | null = SUPABASE_PUBLISHABLE_KEY
         autoRefreshToken: isBrowser,
         detectSessionInUrl: isBrowser,
       },
+      global: { fetch: clockSafeFetch },
     })
   : null;
 
