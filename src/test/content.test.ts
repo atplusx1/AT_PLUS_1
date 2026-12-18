@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { authLinkOutcome } from "@/lib/auth";
 import { contactSchema } from "@/lib/contact";
-import { loc, mapFaq, mapPackage, mapPortfolio, mapReview, mapService } from "@/lib/content";
+import { loc, mapFaq, mapPackage, mapPortfolio, mapReview, mapService, mapSiteStats } from "@/lib/content";
+import { buildThreads } from "@/lib/admin-data";
+import { statusLabel } from "@/lib/status";
+import { reviewableProjects, type ClientProject, type ClientReview } from "@/lib/portal-data";
 
 describe("content rules", () => {
   it("reads bilingual columns and falls back to the other language", () => {
@@ -71,5 +74,51 @@ describe("emailed link results", () => {
   it("stays quiet on an ordinary visit and on a password recovery link", () => {
     expect(authLinkOutcome("&")).toBeNull();
     expect(authLinkOutcome("access_token=abc&type=recovery")).toBeNull();
+  });
+});
+
+describe("home page numbers", () => {
+  it("shows the counts the database returns and zero for anything missing", () => {
+    expect(mapSiteStats({ registrations: 2, delivered: "3", portfolio: 0 })).toEqual({
+      registrations: 2,
+      delivered: 3,
+      portfolio: 0,
+      reviews: 0,
+    });
+    expect(mapSiteStats(null).registrations).toBe(0);
+  });
+});
+
+describe("client reviews", () => {
+  it("allows one review per project", () => {
+    const project = (id: string): ClientProject => ({ id, project_number: id, title: id, status: "delivered", progress: 100, due_date: null });
+    const review: ClientReview = { id: "r", project_id: "a", rating: 5, comment: null, is_approved: false, created_at: null };
+    expect(reviewableProjects([project("a"), project("b")], [review]).map((p) => p.id)).toEqual(["b"]);
+  });
+});
+
+describe("admin conversations", () => {
+  const client = { id: "c1", full_name: "Sara", phone: null, avatar_url: null, account_status: "active", created_at: null };
+  const request = { id: "r1", client_id: "c1", title: "Shop" } as never;
+  const msg = (id: string, sender: string, at: string, read: boolean) => ({
+    id, request_id: "r1", project_id: null, sender_id: sender, body: id, is_read: read, created_at: at,
+  });
+
+  it("groups a request's messages into one conversation and counts only the client's unread ones", () => {
+    const threads = buildThreads({
+      clients: [client],
+      requests: [request],
+      projects: [],
+      messages: [msg("b", "admin", "2026-01-02", false), msg("a", "c1", "2026-01-01", false), msg("c", "c1", "2026-01-03", true)],
+    });
+    expect(threads).toHaveLength(1);
+    expect(threads[0]?.clientName).toBe("Sara");
+    expect(threads[0]?.unread).toBe(1);
+    expect(threads[0]?.messages.map((m) => m.id)).toEqual(["a", "b", "c"]);
+  });
+
+  it("shows a readable label for stored statuses and keeps unknown ones as they are", () => {
+    expect(statusLabel("pending_payment").ar).toBe("بانتظار الدفع");
+    expect(statusLabel("something_else").en).toBe("something_else");
   });
 });

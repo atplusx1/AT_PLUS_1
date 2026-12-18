@@ -3,8 +3,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { PortfolioCard, ReviewCard, ServiceCard } from "@/components/cards";
 import { CallToAction, EmptyState, Hero, Process, RouteError, RouteNotFound, WhyUs } from "@/components/sections";
+import { SiteStatsSection } from "@/components/site-stats";
 import { btn, Container, SectionHeading } from "@/components/ui-kit";
-import { portfolioQuery, reviewsQuery, servicesQuery } from "@/lib/content";
+import { portfolioQuery, reviewsQuery, servicesQuery, siteStatsQuery } from "@/lib/content";
 import { usePrefs } from "@/lib/preferences";
 import { seo } from "@/lib/seo";
 
@@ -15,6 +16,7 @@ export const Route = createFileRoute("/")({
       context.queryClient.ensureQueryData(servicesQuery),
       context.queryClient.ensureQueryData(portfolioQuery),
       context.queryClient.ensureQueryData(reviewsQuery),
+      context.queryClient.ensureQueryData(siteStatsQuery),
     ]),
   head: () => ({
     meta: seo(
@@ -32,11 +34,13 @@ function Index() {
   const { data: services } = useSuspenseQuery(servicesQuery);
   const { data: portfolio } = useSuspenseQuery(portfolioQuery);
   const { data: reviews } = useSuspenseQuery(reviewsQuery);
+  const { data: stats } = useSuspenseQuery(siteStatsQuery);
   const arrow = <ArrowLeft className="size-4 ltr:rotate-180" aria-hidden="true" />;
 
   return (
     <>
       <Hero />
+      <SiteStatsSection stats={stats} />
 
       <section className="py-20 sm:py-28">
         <Container>
@@ -86,7 +90,7 @@ function Index() {
         </Container>
       </section>
 
-      <section className="border-y border-border bg-card/40 py-20 sm:py-28">
+      <section id="reviews" className="scroll-mt-24 border-y border-border bg-card/40 py-20 sm:py-28">
         <Container>
           <SectionHeading
             eyebrow={tr("آراء العملاء", "Testimonials")}

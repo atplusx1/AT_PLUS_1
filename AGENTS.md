@@ -36,3 +36,4 @@ use the editor.
 - Table reads go through `readTable` in `src/lib/content.ts`, which maps loosely named columns (`<field>_ar` / `<field>_en` or a single `<field>`) and falls back to `src/lib/content-defaults.ts`: the real column names were not known when it was written.
 - All visible text is bilingual via `usePrefs()` (`tr(ar, en)` for UI strings, `pick({ ar, en })` for content); never hard-code a single-language string in a component. Use logical Tailwind classes (`ms-`, `ps-`, `start-`, `text-start`) so RTL and LTR both work.
 - Language and theme live in `src/lib/preferences.tsx` (localStorage, applied before paint by the boot script in `__root.tsx`); SSR always renders Arabic + dark.
+- Who may read or change a row is decided in the database (grants + row-level security, `is_admin()` reading `user_roles`), never by a check in a page: `authenticated` is shared by clients and admins, so every new grant to it needs a matching admin-only or owner-only policy.

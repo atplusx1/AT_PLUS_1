@@ -251,6 +251,38 @@ export const reviewsQuery = queryOptions({
   staleTime,
 });
 
+export type SiteStats = { registrations: number; delivered: number; portfolio: number; reviews: number };
+
+const count = (v: unknown): number => {
+  const n = typeof v === "string" ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+};
+
+export function mapSiteStats(raw: unknown): SiteStats {
+  const row = (raw && typeof raw === "object" ? raw : {}) as Row;
+  return {
+    registrations: count(row["registrations"]),
+    delivered: count(row["delivered"]),
+    portfolio: count(row["portfolio"]),
+    reviews: count(row["reviews"]),
+  };
+}
+
+// Live counts from the database's public_site_stats() function; never invented numbers.
+export const siteStatsQuery = queryOptions({
+  queryKey: ["site_stats"],
+  queryFn: async () => {
+    if (!supabase) throw new Error("Supabase is not configured; site content cannot be loaded.");
+    const { data, error } = await supabase.rpc("public_site_stats");
+    if (error) {
+      console.error(`[content] public_site_stats: ${error.message}`);
+      throw new Error(`Failed to load site stats: ${error.message}`);
+    }
+    return mapSiteStats(data);
+  },
+  staleTime: 60 * 1000,
+});
+
 export const packagesQuery = queryOptions({
   queryKey: ["packages"],
   queryFn: () => readTable("packages", mapPackage),

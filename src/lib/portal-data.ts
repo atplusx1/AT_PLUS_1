@@ -96,20 +96,6 @@ export type ClientDashboardData = {
   warnings: string[];
 };
 
-export type AdminDashboardData = {
-  role: string;
-  counts: {
-    clients: number;
-    requests: number;
-    projects: number;
-    payments: number;
-  };
-  clients: ClientProfile[];
-  requests: ClientRequest[];
-  projects: ClientProject[];
-  payments: ClientPayment[];
-};
-
 function requireSupabase() {
   if (!supabase) throw new Error("Supabase is not configured.");
   return supabase;
@@ -228,81 +214,6 @@ export async function loadClientDashboard(userId: string): Promise<ClientDashboa
   };
 }
 
-export async function loadAdminDashboard(userId: string): Promise<AdminDashboardData | null> {
-  const client = requireSupabase();
-  const { data: roleRows, error: roleError } = await client
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId)
-    .limit(20);
-  throwIfError(roleError);
-
-  const roles = (roleRows ?? []) as { role?: string }[];
-  const role = roles.find((item) => {
-    const normalized = item.role?.toLowerCase().replace(/[\s-]+/g, "_");
-    return normalized === "admin" || normalized === "super_admin";
-  })?.role;
-  if (!role) return null;
-
-  const [
-    clientCount,
-    requestCount,
-    projectCount,
-    paymentCount,
-    clients,
-    requests,
-    projects,
-    payments,
-  ] = await Promise.all([
-    client.from("profiles").select("id", { count: "exact", head: true }),
-    client.from("requests").select("id", { count: "exact", head: true }),
-    client.from("projects").select("id", { count: "exact", head: true }),
-    client.from("payments").select("id", { count: "exact", head: true }),
-    client
-      .from("profiles")
-      .select("id,full_name,phone,avatar_url,account_status,created_at")
-      .order("created_at", { ascending: false })
-      .limit(10),
-    client
-      .from("requests")
-      .select("id,request_number,title,site_type,status,created_at,updated_at")
-      .order("created_at", { ascending: false })
-      .limit(10),
-    client
-      .from("projects")
-      .select("id,project_number,title,status,progress,due_date")
-      .order("created_at", { ascending: false })
-      .limit(10),
-    client
-      .from("payments")
-      .select("id,amount,currency,status,created_at")
-      .order("created_at", { ascending: false })
-      .limit(10),
-  ]);
-  throwIfError(clientCount.error);
-  throwIfError(requestCount.error);
-  throwIfError(projectCount.error);
-  throwIfError(paymentCount.error);
-  throwIfError(clients.error);
-  throwIfError(requests.error);
-  throwIfError(projects.error);
-  throwIfError(payments.error);
-
-  return {
-    role,
-    counts: {
-      clients: clientCount.count ?? 0,
-      requests: requestCount.count ?? 0,
-      projects: projectCount.count ?? 0,
-      payments: paymentCount.count ?? 0,
-    },
-    clients: (clients.data ?? []) as ClientProfile[],
-    requests: (requests.data ?? []) as ClientRequest[],
-    projects: (projects.data ?? []) as ClientProject[],
-    payments: (payments.data ?? []) as ClientPayment[],
-  };
-}
-
 export function subscribeToClientDashboard(
   userId: string,
   requestIds: string[],
@@ -369,19 +280,61 @@ export function subscribeToClientDashboard(
   };
 }
 
-export function subscribeToAdminDashboard(
-  onChange: () => void,
-  onStatus: (status: string) => void,
+// Client writes. Row-level security limits each one to the signed-in client's own rows.
+export async function updateClientProfile(userId: string, fields: { full_name: string; phone: string | null }) {
+  const { error } = await requireSupabase().from("profiles").update(fields).eq("id", userId);
+  throwIfError(error);
+}
+
+export async function sendClientMessage(
+  userId: string,
+  thread: { request_id: string } | { project_id: string },
+  body: string,
 ) {
-  const client = requireSupabase();
-  const channel = client
-    .channel("admin-dashboard")
-    .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, onChange)
-    .on("postgres_changes", { event: "*", schema: "public", table: "requests" }, onChange)
-    .on("postgres_changes", { event: "*", schema: "public", table: "projects" }, onChange)
-    .on("postgres_changes", { event: "*", schema: "public", table: "payments" }, onChange)
-    .subscribe((status) => onStatus(status));
-  return () => {
-    void client.removeChannel(channel);
-  };
+  const { error } = await requireSupabase()
+    .from("messages")
+    .insert({ sender_id: userId, body, ...thread });
+  throwIfError(error);
+}
+
+export async function createClientRevision(userId: string, projectId: string, description: string) {
+  const { error } = await requireSupabase()
+    .from("revisions")
+    .insert({ client_id: userId, project_id: projectId, description });
+  throwIfError(error);
+}
+
+export async function createClientReview(
+  userId: string,
+  projectId: string,
+  rating: number,
+  comment: string | null,
+) {
+  const { error } = await requireSupabase()
+    .from("reviews")
+    .insert({ client_id: userId, project_id: projectId, rating, comment });
+  throwIfError(error);
+}
+
+export async function approveClientDelivery(deliveryId: string) {
+  const { error } = await requireSupabase()
+    .from("deliveries")
+    .update({ client_approved: true })
+    .eq("id", deliveryId);
+  throwIfError(error);
+}
+
+/** Projects the client has not reviewed yet: one review per project. */
+export function reviewableProjects(projects: ClientProject[], reviews: ClientReview[]) {
+  const reviewed = new Set(reviews.map((review) => review.project_id));
+  return projects.filter((project) => !reviewed.has(project.id));
+}
+
+export async function markNotificationsRead(userId: string) {
+  const { error } = await requireSupabase()
+    .from("notifications")
+    .update({ is_read: true })
+    .eq("user_id", userId)
+    .eq("is_read", false);
+  throwIfError(error);
 }
