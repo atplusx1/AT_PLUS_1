@@ -1,8 +1,16 @@
-import { Check, Copy, Languages, Moon, Send, Star, Sun } from "lucide-react";
-import { Children, useState, type FormEvent, type ReactNode } from "react";
-import { CONTACT_EMAIL } from "@/lib/config";
+import { Check, Copy, KeyRound, Languages, Mail, MessageCircle, Moon, Search, Send, Star, Sun } from "lucide-react";
+import { Children, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { AdminBadge, ChatBubble, ChatComposer, ChatScroll } from "@/components/chat";
+import { LogoMark } from "@/components/logo";
+import { BRAND, CONTACT_EMAIL } from "@/lib/config";
 import {
   approveClientDelivery,
+  buildClientThreads,
+  clientNumber,
+  messageRole,
+  PROFILE_EXTRA_FIELDS,
+  type ClientProfileExtras,
+  type ProfileExtraField,
   markNotificationsRead,
   createClientReview,
   createClientRevision,
@@ -22,6 +30,9 @@ export const area =
   "w-full rounded-xl border border-white/10 bg-[#0d1120] p-3 text-sm outline-hidden focus:border-[#64d9ff]/50";
 export const primary =
   "inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-l from-[#54bfff] to-[#7b61ff] px-5 text-sm font-bold disabled:opacity-60";
+
+export const outline =
+  "inline-flex h-11 items-center gap-2 rounded-xl border border-white/10 px-4 text-sm hover:bg-white/[0.04]";
 
 export function FormStatus({ error, done }: { error: string | null; done: string | null }) {
   if (error)
@@ -146,52 +157,171 @@ type SectionProps = {
   onChanged: () => void;
 };
 
+function StatusPill({ value }: { value: string | null | undefined }) {
+  const { pick } = usePrefs();
+  return (
+    <span className="shrink-0 rounded-full bg-[#7863ff]/10 px-2.5 py-1 text-xs text-[#c2baff]">
+      {pick(statusLabel(value)) || "—"}
+    </span>
+  );
+}
+
+const day = (value: string | null | undefined) => (value ? new Date(value).toLocaleDateString() : "—");
+
 export function ProfileSection({
   data,
   userId,
   email,
   authName,
   onChanged,
-}: Omit<SectionProps, "error"> & { email: string; authName: string }) {
+  setActive,
+}: Omit<SectionProps, "error"> & { email: string; authName: string; setActive: (value: string) => void }) {
   const { tr } = usePrefs();
   const [name, setName] = useState(data.profile?.full_name ?? authName);
   const [phone, setPhone] = useState(data.profile?.phone ?? "");
+  const [extras, setExtras] = useState<Record<ProfileExtraField, string>>(() => {
+    const start = {} as Record<ProfileExtraField, string>;
+    for (const field of PROFILE_EXTRA_FIELDS) start[field] = data.profileExtras?.[field] ?? "";
+    return start;
+  });
   const save = useSave(onChanged);
+  const hasExtras = data.profileExtras !== null;
+  const shownName = data.profile?.full_name || authName;
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const more: Partial<ClientProfileExtras> = {};
+    if (hasExtras) for (const field of PROFILE_EXTRA_FIELDS) more[field] = extras[field].trim() || null;
     void save.run(
-      () => updateClientProfile(userId, { full_name: name.trim(), phone: phone.trim() || null }),
+      () => updateClientProfile(userId, { full_name: name.trim(), phone: phone.trim() || null, ...more }),
       tr("تم حفظ بياناتك.", "Your details were saved."),
     );
   };
 
+  const extraFields: { key: ProfileExtraField; label: string; type: string; ltr: boolean }[] = [
+    { key: "whatsapp", label: tr("رقم واتساب", "WhatsApp number"), type: "tel", ltr: true },
+    { key: "company_name", label: tr("اسم الشركة (إن وجد)", "Company name (if any)"), type: "text", ltr: false },
+    { key: "job_title", label: tr("المسمى الوظيفي", "Job title"), type: "text", ltr: false },
+    { key: "country", label: tr("الدولة", "Country"), type: "text", ltr: false },
+    { key: "city", label: tr("المدينة", "City"), type: "text", ltr: false },
+    { key: "website_url", label: tr("رابط موقعك الحالي", "Your current website"), type: "url", ltr: true },
+  ];
+  const counts = [
+    [tr("الطلبات", "Requests"), data.requests.length, "requests"],
+    [tr("المشروعات", "Projects"), data.projects.length, "projects"],
+    [tr("المدفوعات", "Payments"), data.payments.length, "billing"],
+    [tr("التقييمات", "Reviews"), data.reviews.length, "reviews"],
+  ] as const;
+  const facts = [
+    [tr("رقم العميل", "Client number"), clientNumber(userId)],
+    [tr("البريد الإلكتروني", "Email"), email],
+    [tr("عضو منذ", "Member since"), day(data.profile?.created_at)],
+  ] as const;
+
   return (
-    <section className={`${card} max-w-3xl`}>
-      <h2 className="text-xl font-bold">{tr("الملف الشخصي", "Profile")}</h2>
-      <p className="mt-2 text-sm text-slate-400">
-        {tr("عضو منذ", "Member since")}{" "}
-        {data.profile?.created_at ? new Date(data.profile.created_at).toLocaleDateString() : "—"}
-      </p>
-      <form onSubmit={submit} className="mt-6 grid gap-4">
-        <label className="grid gap-2 text-sm">
-          {tr("الاسم الكامل", "Full name")}
-          <input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} className={input} />
-        </label>
-        <label className="grid gap-2 text-sm">
-          {tr("رقم الهاتف", "Phone number")}
-          <input type="tel" dir="ltr" maxLength={30} value={phone} onChange={(e) => setPhone(e.target.value)} className={input} />
-        </label>
-        <label className="grid gap-2 text-sm">
-          {tr("البريد الإلكتروني", "Email")}
-          <input readOnly dir="ltr" value={email} className={`${input} text-slate-400`} />
-        </label>
-        <FormStatus error={save.error} done={save.done} />
-        <button type="submit" disabled={save.saving || !name.trim()} className={primary}>
-          {save.saving ? tr("جارٍ الحفظ...", "Saving...") : tr("حفظ التغييرات", "Save changes")}
+    <div className="mx-auto grid max-w-[1500px] gap-5">
+      <section className="grid gap-4 rounded-2xl border border-white/[0.08] bg-gradient-to-l from-[#17112f] via-[#11182a] to-[#0d1b29] p-5 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:p-7">
+        {data.profile?.avatar_url ? (
+          <img src={data.profile.avatar_url} alt="" className="size-20 rounded-2xl border-2 border-[#64d9ff]/40 object-cover" />
+        ) : (
+          <div className="grid size-20 place-items-center rounded-2xl border-2 border-[#64d9ff]/40 bg-gradient-to-br from-[#7d66ff] to-[#2bb9de] text-3xl font-black">
+            {shownName.trim().charAt(0).toUpperCase()}
+          </div>
+        )}
+        <div className="min-w-0">
+          <h2 className="truncate text-2xl font-extrabold">{shownName}</h2>
+          <p dir="ltr" className="mt-1 truncate text-start text-sm text-slate-400">{email}</p>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+            <span dir="ltr" className="rounded-full border border-[#64d9ff]/25 bg-[#64d9ff]/10 px-2.5 py-1 font-bold text-[#8fe3ff]">
+              {clientNumber(userId)}
+            </span>
+            {data.profile?.account_status ? <StatusPill value={data.profile.account_status} /> : null}
+          </div>
+        </div>
+        <button onClick={() => setActive("new-request")} className={primary}>
+          {tr("طلب خدمة جديدة", "New service request")}
         </button>
-      </form>
-    </section>
+      </section>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {counts.map(([label, count, section]) => (
+          <button
+            key={section}
+            onClick={() => setActive(section)}
+            className="rounded-2xl border border-white/[0.07] bg-white/[0.035] p-4 text-start hover:border-[#64d9ff]/25"
+          >
+            <div className="text-2xl font-extrabold text-[#75daf8]">{count}</div>
+            <div className="mt-1 text-sm text-slate-300">{label}</div>
+          </button>
+        ))}
+      </div>
+
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <form onSubmit={submit} className={`${card} mx-0 grid w-full gap-6`}>
+          <div>
+            <h3 className="text-lg font-bold">{tr("البيانات الأساسية", "Basic details")}</h3>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <label className="grid gap-2 text-sm">
+                {tr("الاسم الكامل", "Full name")}
+                <input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} className={input} />
+              </label>
+              <label className="grid gap-2 text-sm">
+                {tr("رقم الهاتف", "Phone number")}
+                <input type="tel" dir="ltr" maxLength={30} value={phone} onChange={(e) => setPhone(e.target.value)} className={input} />
+              </label>
+            </div>
+          </div>
+          {hasExtras ? (
+            <div className="border-t border-white/[0.07] pt-6">
+              <h3 className="text-lg font-bold">{tr("بيانات التواصل والعمل", "Contact and work details")}</h3>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                {extraFields.map((field) => (
+                  <label key={field.key} className="grid gap-2 text-sm">
+                    {field.label}
+                    <input
+                      type={field.type}
+                      maxLength={200}
+                      value={extras[field.key]}
+                      onChange={(e) => setExtras((old) => ({ ...old, [field.key]: e.target.value }))}
+                      className={input}
+                      {...(field.ltr ? { dir: "ltr" } : {})}
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          <FormStatus error={save.error} done={save.done} />
+          <button type="submit" disabled={save.saving || !name.trim()} className={`${primary} sm:w-fit`}>
+            {save.saving ? tr("جارٍ الحفظ...", "Saving...") : tr("حفظ التغييرات", "Save changes")}
+          </button>
+        </form>
+
+        <div className="grid gap-5">
+          <section className={`${card} mx-0 w-full`}>
+            <h3 className="text-lg font-bold">{tr("معلومات الحساب", "Account information")}</h3>
+            <dl className="mt-4 divide-y divide-white/[0.06] text-sm">
+              {facts.map(([label, value]) => (
+                <div key={label} className="grid grid-cols-[auto_minmax(0,1fr)] gap-4 py-3">
+                  <dt className="text-slate-400">{label}</dt>
+                  <dd dir="ltr" className="truncate text-end font-semibold">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+          <section className={`${card} mx-0 w-full`}>
+            <h3 className="text-lg font-bold">{tr("الأمان", "Security")}</h3>
+            <p className="mt-2 text-sm leading-7 text-slate-400">
+              {tr("غيّر كلمة المرور من صفحة الإعدادات للحفاظ على أمان حسابك.", "Change your password from Settings to keep your account safe.")}
+            </p>
+            <button onClick={() => setActive("settings")} className={`${outline} mt-4`}>
+              <KeyRound className="size-4" />
+              {tr("تغيير كلمة المرور", "Change password")}
+            </button>
+          </section>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -201,85 +331,137 @@ export function MessagesSection({
   error,
   onChanged,
   setActive,
-}: SectionProps & { setActive: (value: string) => void }) {
+  authName,
+}: SectionProps & { setActive: (value: string) => void; authName: string }) {
   const { tr } = usePrefs();
-  const threads = [
-    ...data.projects.map((p) => ({ key: `project:${p.id}`, label: `${p.title} · ${p.project_number}` })),
-    ...data.requests.map((r) => ({ key: `request:${r.id}`, label: `${r.title} · ${r.request_number}` })),
-  ];
-  const [thread, setThread] = useState(threads[0]?.key ?? "");
+  const threads = useMemo(() => buildClientThreads(data), [data]);
+  const [openKey, setOpenKey] = useState("");
+  const [query, setQuery] = useState("");
   const [body, setBody] = useState("");
   const save = useSave(onChanged);
-  const labelFor = (projectId: string | null, requestId: string | null) =>
-    threads.find((t) => t.key === (projectId ? `project:${projectId}` : `request:${requestId ?? ""}`))?.label ?? "";
+  const open = threads.find((t) => t.key === openKey) ?? threads[0];
+  const myName = data.profile?.full_name || authName;
+  const q = query.trim().toLowerCase();
+  const visible = q
+    ? threads.filter(
+        (t) =>
+          t.title.toLowerCase().includes(q) ||
+          t.number.toLowerCase().includes(q) ||
+          t.messages.some((m) => m.body.toLowerCase().includes(q)),
+      )
+    : threads;
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const [kind, id] = thread.split(":");
-    if (!id || !body.trim()) return;
+  const send = async () => {
+    if (!open || !body.trim()) return;
     const sent = await save.run(
-      () =>
-        sendClientMessage(userId, kind === "project" ? { project_id: id } : { request_id: id }, body.trim()),
-      tr("تم إرسال رسالتك.", "Your message was sent."),
+      () => sendClientMessage(userId, open.kind === "project" ? { project_id: open.id } : { request_id: open.id }, body.trim()),
+      "",
     );
     if (sent) setBody("");
   };
 
-  return (
-    <div className="mx-auto grid max-w-[1500px] gap-5">
+  if (!open) {
+    return (
       <section className={card}>
-        <h2 className="text-xl font-bold">{tr("رسالة جديدة", "New message")}</h2>
-        {threads.length === 0 ? (
-          <div className="mt-4 rounded-xl bg-white/[0.03] p-5 text-sm text-slate-400">
-            <p>
-              {tr(
-                "المحادثات مرتبطة بطلباتك ومشروعاتك. أرسل طلب خدمة أولًا لتبدأ المحادثة مع فريقنا.",
-                "Messages belong to your requests and projects. Send a service request first to start talking to our team.",
-              )}
-            </p>
-            <button onClick={() => setActive("new-request")} className={`${primary} mt-4`}>
-              {tr("طلب خدمة جديدة", "New service request")}
-            </button>
-          </div>
-        ) : (
-          <form onSubmit={(e) => void submit(e)} className="mt-4 grid gap-4">
-            <label className="grid gap-2 text-sm">
-              {tr("بخصوص", "About")}
-              <select value={thread} onChange={(e) => setThread(e.target.value)} className={input}>
-                {threads.map((t) => (
-                  <option key={t.key} value={t.key}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="grid gap-2 text-sm">
-              {tr("الرسالة", "Message")}
-              <textarea required rows={4} maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)} className={area} />
-            </label>
-            <FormStatus error={save.error} done={save.done} />
-            <button type="submit" disabled={save.saving || !body.trim()} className={primary}>
-              <Send className="size-4" />
-              {save.saving ? tr("جارٍ الإرسال...", "Sending...") : tr("إرسال", "Send")}
-            </button>
-          </form>
-        )}
+        <h2 className="text-xl font-bold">{tr("المحادثات", "Messages")}</h2>
+        <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-400">
+          {tr(
+            "المحادثات مرتبطة بطلباتك ومشروعاتك. أرسل طلب خدمة أولًا لتبدأ المحادثة مع فريقنا.",
+            "Messages belong to your requests and projects. Send a service request first to start talking to our team.",
+          )}
+        </p>
+        <button onClick={() => setActive("new-request")} className={`${primary} mt-4`}>
+          {tr("طلب خدمة جديدة", "New service request")}
+        </button>
       </section>
-      <DataPage
-        title={tr("المحادثات", "Messages")}
-        empty={tr("لا توجد رسائل حتى الآن.", "No messages yet.")}
-        error={error}
-      >
-        {data.messages.map((message) => (
-          <DataRow
-            key={message.id}
-            title={message.body}
-            detail={labelFor(message.project_id, message.request_id)}
-            status={message.sender_id === userId ? tr("أنت", "You") : tr("فريق AT_PLUS_1", "AT_PLUS_1 team")}
-            date={message.created_at}
+    );
+  }
+
+  return (
+    <div className="mx-auto grid max-w-[1500px] items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
+      <section className={`${card} mx-0 w-full`}>
+        <h2 className="font-bold">{tr("محادثاتي", "My conversations")}</h2>
+        <label className="relative mt-3 block">
+          <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-500" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={tr("ابحث في المحادثات", "Search conversations")}
+            aria-label={tr("ابحث في المحادثات", "Search conversations")}
+            className={`${input} ps-9`}
           />
-        ))}
-      </DataPage>
+        </label>
+        <div className="mt-3 max-h-[26vh] space-y-2 overflow-y-auto pe-1 [scrollbar-width:thin] lg:max-h-[58vh]">
+          {visible.length === 0 ? (
+            <p className="rounded-xl bg-white/[0.03] p-4 text-sm text-slate-400">{tr("لا توجد نتائج.", "No results.")}</p>
+          ) : null}
+          {visible.map((t) => {
+            const last = t.messages.at(-1);
+            return (
+              <button
+                key={t.key}
+                onClick={() => setOpenKey(t.key)}
+                aria-current={t.key === open.key}
+                className={`w-full rounded-xl border p-3 text-start transition ${t.key === open.key ? "border-[#64d9ff]/30 bg-[#64d9ff]/10" : "border-white/[0.06] bg-[#0d1120] hover:border-white/15"}`}
+              >
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+                  <span className="truncate text-sm font-bold">{t.title}</span>
+                  <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] text-slate-300">
+                    {t.kind === "project" ? tr("مشروع", "Project") : tr("طلب", "Request")}
+                  </span>
+                </div>
+                <p className="mt-1 truncate text-xs text-slate-500">
+                  {last ? last.body : tr("لا توجد رسائل بعد", "No messages yet")}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="w-full overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025]">
+        <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-white/[0.07] p-4 sm:px-5">
+          <div className="min-w-0">
+            <h2 className="truncate font-bold">{open.title}</h2>
+            <p dir="ltr" className="mt-0.5 truncate text-start text-xs text-slate-500">{open.number}</p>
+          </div>
+          <span className="rounded-full bg-white/[0.06] px-2.5 py-1 text-xs text-slate-300">
+            {open.kind === "project" ? tr("مشروع", "Project") : tr("طلب", "Request")}
+          </span>
+        </header>
+        {error ? <p className="border-b border-white/[0.07] bg-white/[0.04] p-3 text-sm text-slate-300">{error}</p> : null}
+        <ChatScroll count={open.messages.length}>
+          {open.messages.length === 0 ? (
+            <p className="grid h-full place-items-center text-center text-sm text-slate-500">
+              {tr("اكتب أول رسالة لفريقنا بخصوص هذا العمل.", "Write your first message to our team about this work.")}
+            </p>
+          ) : (
+            open.messages.map((m) => {
+              const role = messageRole(m.sender_id, userId);
+              return (
+                <ChatBubble
+                  key={m.id}
+                  role={role}
+                  own={role === "client"}
+                  name={myName}
+                  body={m.body}
+                  time={m.created_at}
+                  read={m.is_read === true}
+                />
+              );
+            })
+          )}
+        </ChatScroll>
+        {save.error ? <p role="alert" className="px-4 pb-2 text-sm text-red-300">{save.error}</p> : null}
+        <ChatComposer
+          value={body}
+          onChange={setBody}
+          onSubmit={() => void send()}
+          sending={save.saving}
+          placeholder={tr("اكتب رسالتك هنا...", "Write your message here...")}
+        />
+      </section>
     </div>
   );
 }
@@ -385,6 +567,7 @@ export function SupportSection({
   const save = useSave(onChanged);
   const selected = data.projects.some((p) => p.id === projectId) ? projectId : (data.projects[0]?.id ?? "");
   const titleOf = (id: string) => data.projects.find((p) => p.id === id)?.title ?? "";
+  const openCount = data.revisions.filter((r) => r.status !== "done" && r.status !== "rejected").length;
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -397,57 +580,111 @@ export function SupportSection({
   };
 
   return (
-    <div className="mx-auto grid max-w-[1500px] gap-5">
-      <section className={card}>
-        <h2 className="text-xl font-bold">{tr("تواصل مع الدعم", "Contact support")}</h2>
-        <p className="mt-2 text-sm text-slate-400">
-          {tr("راسلنا في أي وقت وسنرد عليك في أقرب فرصة.", "Write to us any time and we will get back to you soon.")}
-        </p>
-        <div className="mt-4 flex flex-wrap gap-3">
-          <a href={`mailto:${CONTACT_EMAIL}`} dir="ltr" className="inline-flex h-11 items-center rounded-xl border border-white/10 px-4 text-sm text-[#86e2ff]">
-            {CONTACT_EMAIL}
-          </a>
-          <button onClick={() => setActive("messages")} className="inline-flex h-11 items-center rounded-xl border border-white/10 px-4 text-sm">
-            {tr("فتح المحادثات", "Open messages")}
-          </button>
-        </div>
-      </section>
-      {data.projects.length > 0 ? (
-        <section className={card}>
+    <div className="mx-auto grid max-w-[1500px] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid gap-5">
+        <section className={`${card} mx-0 w-full`}>
           <h2 className="text-xl font-bold">{tr("طلب تعديل على مشروع", "Request a change to a project")}</h2>
-          <form onSubmit={(e) => void submit(e)} className="mt-4 grid gap-4">
-            <label className="grid gap-2 text-sm">
-              {tr("المشروع", "Project")}
-              <select value={selected} onChange={(e) => setProjectId(e.target.value)} className={input}>
-                {data.projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="grid gap-2 text-sm">
-              {tr("التعديل المطلوب", "What should change")}
-              <textarea required rows={4} maxLength={4000} value={description} onChange={(e) => setDescription(e.target.value)} className={area} />
-            </label>
-            <FormStatus error={save.error} done={save.done} />
-            <button type="submit" disabled={save.saving || !description.trim()} className={primary}>
-              {save.saving ? tr("جارٍ الإرسال...", "Sending...") : tr("إرسال طلب التعديل", "Send change request")}
-            </button>
-          </form>
+          {error ? <p className="mt-4 rounded-xl border border-white/10 bg-white/[0.04] p-3 text-sm text-slate-300">{error}</p> : null}
+          {data.projects.length === 0 ? (
+            <p className="mt-3 text-sm leading-7 text-slate-400">
+              {tr(
+                "طلبات التعديل تُفتح بعد بدء أول مشروع لك. حتى ذلك الحين راسلنا من المحادثات أو بالبريد.",
+                "Change requests open once your first project starts. Until then, reach us through messages or email.",
+              )}
+            </p>
+          ) : (
+            <form onSubmit={(e) => void submit(e)} className="mt-4 grid gap-4">
+              <label className="grid gap-2 text-sm sm:max-w-md">
+                {tr("المشروع", "Project")}
+                <select value={selected} onChange={(e) => setProjectId(e.target.value)} className={input}>
+                  {data.projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="grid gap-2 text-sm">
+                {tr("التعديل المطلوب", "What should change")}
+                <textarea required rows={4} maxLength={4000} value={description} onChange={(e) => setDescription(e.target.value)} className={area} />
+              </label>
+              <FormStatus error={save.error} done={save.done} />
+              <button type="submit" disabled={save.saving || !description.trim()} className={`${primary} sm:w-fit`}>
+                <Send className="size-4" />
+                {save.saving ? tr("جارٍ الإرسال...", "Sending...") : tr("إرسال طلب التعديل", "Send change request")}
+              </button>
+            </form>
+          )}
         </section>
-      ) : null}
-      <DataPage title={tr("طلبات التعديل", "Change requests")} empty={tr("لا توجد طلبات تعديل.", "No change requests.")} error={error}>
-        {data.revisions.map((revision) => (
-          <DataRow
-            key={revision.id}
-            title={revision.description}
-            detail={[titleOf(revision.project_id), revision.admin_response].filter(Boolean).join(" · ")}
-            status={revision.status ?? ""}
-            date={revision.created_at}
-          />
-        ))}
-      </DataPage>
+
+        <section className={`${card} mx-0 w-full`}>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-xl font-bold">{tr("طلبات التعديل السابقة", "Your change requests")}</h2>
+            <span className="rounded-full bg-white/[0.06] px-2.5 py-1 text-xs text-slate-300">{data.revisions.length}</span>
+          </div>
+          <div className="mt-4 space-y-3">
+            {data.revisions.length === 0 ? (
+              <p className="rounded-xl bg-white/[0.03] p-5 text-sm text-slate-400">{tr("لا توجد طلبات تعديل.", "No change requests.")}</p>
+            ) : null}
+            {data.revisions.map((revision) => (
+              <article key={revision.id} className="rounded-xl border border-white/[0.06] bg-[#0d1120] p-4">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+                  <div className="min-w-0">
+                    <h3 className="truncate text-sm font-bold">{titleOf(revision.project_id) || tr("مشروع", "Project")}</h3>
+                    <time className="mt-1 block text-xs text-slate-500">{day(revision.created_at)}</time>
+                  </div>
+                  <StatusPill value={revision.status} />
+                </div>
+                <p className="mt-3 rounded-xl border border-[#64d9ff]/20 bg-[#64d9ff]/[0.07] p-3 text-sm leading-7 break-words whitespace-pre-wrap">
+                  {revision.description}
+                </p>
+                {revision.admin_response ? (
+                  <div className="mt-3 rounded-xl border border-[#8b6cff]/35 bg-[#7b61ff]/15 p-3">
+                    <div className="flex items-center gap-2">
+                      <LogoMark className="size-7 rounded-lg" />
+                      <span className="text-xs font-bold text-[#cfc4ff]">{tr(`فريق ${BRAND}`, `${BRAND} team`)}</span>
+                      <AdminBadge />
+                    </div>
+                    <p className="mt-2 text-sm leading-7 break-words whitespace-pre-wrap">{revision.admin_response}</p>
+                  </div>
+                ) : null}
+              </article>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      <aside className="grid gap-5">
+        <section className={`${card} mx-0 w-full`}>
+          <h2 className="text-lg font-bold">{tr("تواصل مع الدعم", "Contact support")}</h2>
+          <p className="mt-2 text-sm leading-7 text-slate-400">
+            {tr("راسلنا في أي وقت وسنرد عليك في أقرب فرصة.", "Write to us any time and we will get back to you soon.")}
+          </p>
+          <div className="mt-4 grid gap-3">
+            <button onClick={() => setActive("messages")} className={primary}>
+              <MessageCircle className="size-4" />
+              {tr("فتح المحادثات", "Open messages")}
+            </button>
+            <a href={`mailto:${CONTACT_EMAIL}`} dir="ltr" className={`${outline} justify-center text-[#86e2ff]`}>
+              <Mail className="size-4" />
+              <span className="truncate">{CONTACT_EMAIL}</span>
+            </a>
+          </div>
+        </section>
+        <section className={`${card} mx-0 w-full`}>
+          <h2 className="text-lg font-bold">{tr("ملخص", "Summary")}</h2>
+          <dl className="mt-3 divide-y divide-white/[0.06] text-sm">
+            <div className="flex items-center justify-between py-3">
+              <dt className="text-slate-400">{tr("طلبات مفتوحة", "Open requests")}</dt>
+              <dd className="font-bold text-[#75daf8]">{openCount}</dd>
+            </div>
+            <div className="flex items-center justify-between py-3">
+              <dt className="text-slate-400">{tr("إجمالي الطلبات", "All requests")}</dt>
+              <dd className="font-bold">{data.revisions.length}</dd>
+            </div>
+          </dl>
+        </section>
+      </aside>
     </div>
   );
 }
@@ -464,7 +701,7 @@ export function ReferralSection() {
     }
   };
   return (
-    <section className={`${card} max-w-3xl`}>
+    <section className={card}>
       <h2 className="text-xl font-bold">{tr("دعوة صديق", "Invite a friend")}</h2>
       <p className="mt-2 text-sm text-slate-400">
         {tr(
@@ -503,8 +740,8 @@ export function SettingsSection() {
   };
 
   return (
-    <div className="mx-auto grid max-w-3xl gap-5">
-      <section className={card}>
+    <div className="mx-auto grid max-w-[1500px] items-start gap-5 lg:grid-cols-2">
+      <section className={`${card} mx-0 w-full`}>
         <h2 className="text-xl font-bold">{tr("المظهر واللغة", "Appearance and language")}</h2>
         <div className="mt-4 flex flex-wrap gap-3">
           <button onClick={toggleLang} className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/10 px-4 text-sm">
@@ -517,7 +754,7 @@ export function SettingsSection() {
           </button>
         </div>
       </section>
-      <section className={card}>
+      <section className={`${card} mx-0 w-full`}>
         <h2 className="text-xl font-bold">{tr("تغيير كلمة المرور", "Change password")}</h2>
         <form onSubmit={(e) => void submit(e)} className="mt-4 grid gap-4">
           <label className="grid gap-2 text-sm">

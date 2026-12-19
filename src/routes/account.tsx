@@ -490,7 +490,7 @@ function PortalContent({
   }
   if (active === "messages") {
     return (
-      <MessagesSection data={data} userId={userId} error={visibleError} onChanged={refresh} setActive={setActive} />
+      <MessagesSection data={data} userId={userId} error={visibleError} onChanged={refresh} setActive={setActive} authName={authName} />
     );
   }
   if (active === "files" || active === "documents") {
@@ -539,7 +539,7 @@ function PortalContent({
     return <ReviewsSection data={data} userId={userId} error={visibleError} onChanged={refresh} />;
   }
   if (active === "profile") {
-    return <ProfileSection data={data} userId={userId} email={email} authName={authName} onChanged={refresh} />;
+    return <ProfileSection data={data} userId={userId} email={email} authName={authName} onChanged={refresh} setActive={setActive} />;
   }
   if (active === "support") {
     return <SupportSection data={data} userId={userId} error={visibleError} onChanged={refresh} setActive={setActive} />;
@@ -609,15 +609,15 @@ function RequestForm({ userId, onCreated }: { userId: string; onCreated: () => v
   };
 
   return (
-    <section className="mx-auto max-w-3xl rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5 sm:p-7">
+    <section className="mx-auto max-w-[1500px] rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5 sm:p-7">
       <h2 className="text-xl font-bold">{tr("طلب خدمة جديدة", "New service request")}</h2>
       <p className="mt-2 text-sm text-slate-400">
         {tr(
-          "سيُحفظ الطلب مباشرة في حسابك على Supabase.",
-          "Your request will be saved directly to your Supabase account.",
+          "اكتب تفاصيل مشروعك وسيصل طلبك إلى فريقنا مباشرة.",
+          "Describe your project and your request goes straight to our team.",
         )}
       </p>
-      <form onSubmit={(event) => void submit(event)} className="mt-6 grid gap-4">
+      <form onSubmit={(event) => void submit(event)} className="mt-6 grid gap-4 lg:grid-cols-2">
         <label className="grid gap-2 text-sm">
           {tr("اسم المشروع", "Project name")}
           <input
@@ -646,7 +646,7 @@ function RequestForm({ userId, onCreated }: { userId: string; onCreated: () => v
             <option value="other">{tr("أخرى", "Other")}</option>
           </select>
         </label>
-        <label className="grid gap-2 text-sm">
+        <label className="grid gap-2 text-sm lg:col-span-2">
           {tr("وصف المشروع", "Project description")}
           <textarea
             maxLength={5000}
@@ -656,7 +656,7 @@ function RequestForm({ userId, onCreated }: { userId: string; onCreated: () => v
             className="rounded-xl border border-white/10 bg-[#0d1120] p-3 outline-none focus:border-[#64d9ff]/50"
           />
         </label>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 lg:col-span-2">
           <label className="grid gap-2 text-sm">
             {tr("الميزانية من (اختياري)", "Budget from (optional)")}
             <input
@@ -683,7 +683,7 @@ function RequestForm({ userId, onCreated }: { userId: string; onCreated: () => v
         {error ? (
           <p
             role="alert"
-            className="rounded-xl border border-red-400/20 bg-red-400/5 p-3 text-sm text-red-200"
+            className="rounded-xl border border-red-400/20 bg-red-400/5 p-3 text-sm text-red-200 lg:col-span-2"
           >
             {error}
           </p>
@@ -691,7 +691,7 @@ function RequestForm({ userId, onCreated }: { userId: string; onCreated: () => v
         {submitted ? (
           <p
             role="status"
-            className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-3 text-sm text-emerald-200"
+            className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-3 text-sm text-emerald-200 lg:col-span-2"
           >
             {tr("تم إرسال طلبك بنجاح.", "Your request was submitted successfully.")}
           </p>
@@ -699,7 +699,7 @@ function RequestForm({ userId, onCreated }: { userId: string; onCreated: () => v
         <button
           type="submit"
           disabled={saving}
-          className="h-11 rounded-xl bg-gradient-to-l from-[#54bfff] to-[#7b61ff] px-4 text-sm font-bold disabled:opacity-60"
+          className="h-11 rounded-xl bg-gradient-to-l from-[#54bfff] to-[#7b61ff] px-6 text-sm font-bold disabled:opacity-60 lg:w-fit"
         >
           {saving ? tr("جارٍ الإرسال...", "Submitting...") : tr("إرسال الطلب", "Submit request")}
         </button>

@@ -17,6 +17,7 @@ import {
   type AdminRequest,
   type AdminRevision,
 } from "@/lib/admin-data";
+import { messageRole } from "@/lib/portal-data";
 import { usePrefs } from "@/lib/preferences";
 import {
   PAYMENT_METHODS,
@@ -26,6 +27,7 @@ import {
   REVISION_STATUSES,
   statusLabel,
 } from "@/lib/status";
+import { AdminBadge, ChatBubble, ChatComposer, ChatScroll } from "./chat";
 import { area, card, FormStatus, input, primary, useSave } from "./portal-sections";
 
 export type AdminSectionProps = { data: AdminData; adminId: string; refresh: () => void };
@@ -442,10 +444,9 @@ export function AdminMessages({ data, adminId, refresh }: AdminSectionProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openThreadKey, unread]);
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submit = async () => {
     if (!open || !body.trim()) return;
-    const sent = await save.run(() => replyToThread(adminId, open, body.trim()), tr("تم إرسال الرد.", "Reply sent."));
+    const sent = await save.run(() => replyToThread(adminId, open, body.trim()), "");
     if (sent) setBody("");
   };
 
@@ -457,10 +458,10 @@ export function AdminMessages({ data, adminId, refresh }: AdminSectionProps) {
     );
   }
   return (
-    <div className="mx-auto grid max-w-[1500px] gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
-      <section className={`${card} mx-0`}>
+    <div className="mx-auto grid max-w-[1500px] items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
+      <section className={`${card} mx-0 w-full`}>
         <h2 className="font-bold">{tr("المحادثات", "Conversations")}</h2>
-        <div className="mt-3 space-y-2">
+        <div className="mt-3 max-h-[26vh] space-y-2 overflow-y-auto pe-1 [scrollbar-width:thin] lg:max-h-[62vh]">
           {threads.map((t) => (
             <button
               key={t.key}
@@ -478,37 +479,40 @@ export function AdminMessages({ data, adminId, refresh }: AdminSectionProps) {
           ))}
         </div>
       </section>
-      <section className={`${card} mx-0`}>
-        <h2 className="font-bold">{open.title}</h2>
-        <p className="mt-1 text-xs text-slate-500">
-          {open.clientName} · {open.kind === "project" ? tr("مشروع", "Project") : tr("طلب", "Request")}
-        </p>
-        <div className="mt-4 max-h-[55vh] space-y-3 overflow-y-auto pe-1">
+      <section className="w-full overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025]">
+        <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-white/[0.07] p-4 sm:px-5">
+          <div className="min-w-0">
+            <h2 className="truncate font-bold">{open.title}</h2>
+            <p className="mt-0.5 truncate text-xs text-slate-500">{open.clientName || tr("عميل", "Client")}</p>
+          </div>
+          <span className="rounded-full bg-white/[0.06] px-2.5 py-1 text-xs text-slate-300">
+            {open.kind === "project" ? tr("مشروع", "Project") : tr("طلب", "Request")}
+          </span>
+        </header>
+        <ChatScroll count={open.messages.length}>
           {open.messages.map((m) => {
-            const mine = m.sender_id !== open.clientId;
+            const role = messageRole(m.sender_id, open.clientId);
             return (
-              <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-                <div className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm ${mine ? "bg-[#5b6cff]/25" : "bg-white/[0.06]"}`}>
-                  <p className="whitespace-pre-wrap break-words">{m.body}</p>
-                  <p className="mt-1 text-[11px] text-slate-400">
-                    {mine ? tr("أنت", "You") : open.clientName} · {when(m.created_at)}
-                  </p>
-                </div>
-              </div>
+              <ChatBubble
+                key={m.id}
+                role={role}
+                own={role === "admin"}
+                name={open.clientName}
+                body={m.body}
+                time={m.created_at}
+                read={m.is_read === true}
+              />
             );
           })}
-        </div>
-        <form onSubmit={(e) => void submit(e)} className="mt-4 grid gap-3">
-          <label className="grid gap-2 text-sm">
-            {tr("ردّك", "Your reply")}
-            <textarea required rows={3} maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)} className={area} />
-          </label>
-          <FormStatus error={save.error} done={save.done} />
-          <button type="submit" disabled={save.saving || !body.trim()} className={`${primary} sm:w-fit`}>
-            <Send className="size-4" />
-            {save.saving ? tr("جارٍ الإرسال...", "Sending...") : tr("إرسال الرد", "Send reply")}
-          </button>
-        </form>
+        </ChatScroll>
+        {save.error ? <p role="alert" className="px-4 pb-2 text-sm text-red-300">{save.error}</p> : null}
+        <ChatComposer
+          value={body}
+          onChange={setBody}
+          onSubmit={() => void submit()}
+          sending={save.saving}
+          placeholder={tr("اكتب ردّك على العميل...", "Write your reply to the client...")}
+        />
       </section>
     </div>
   );
@@ -528,7 +532,7 @@ function RevisionCard({ revision, data, refresh }: { revision: AdminRevision; da
         </p>
         <Badge value={revision.status} />
       </div>
-      <p className="mt-2 text-sm whitespace-pre-wrap">{revision.description}</p>
+      <p className="mt-3 rounded-xl border border-[#64d9ff]/20 bg-[#64d9ff]/[0.07] p-3 text-sm leading-7 break-words whitespace-pre-wrap">{revision.description}</p>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -538,7 +542,9 @@ function RevisionCard({ revision, data, refresh }: { revision: AdminRevision; da
       >
         <StatusSelect label={tr("الحالة", "Status")} value={status} options={REVISION_STATUSES} onChange={setStatus} />
         <label className="grid gap-2 text-sm sm:col-span-2">
-          {tr("ردّك على العميل", "Your response to the client")}
+          <span className="flex items-center gap-2">
+            {tr("ردّك على العميل", "Your response to the client")} <AdminBadge />
+          </span>
           <textarea rows={2} maxLength={4000} value={response} onChange={(e) => setResponse(e.target.value)} className={area} />
         </label>
         <div className="sm:col-span-3">

@@ -83,8 +83,25 @@ export type ClientReview = {
   created_at: string | null;
 };
 
+// Optional profile details. The columns are newer than the rest of the table, so a
+// database that does not have them yet yields null and the portal hides the fields.
+export const PROFILE_EXTRA_FIELDS = ["whatsapp", "country", "city", "company_name", "job_title", "website_url"] as const;
+export type ProfileExtraField = (typeof PROFILE_EXTRA_FIELDS)[number];
+export type ClientProfileExtras = Record<ProfileExtraField, string | null>;
+
+export type ClientThread = {
+  key: string;
+  kind: "project" | "request";
+  id: string;
+  title: string;
+  number: string;
+  messages: ClientMessage[];
+  lastAt: string;
+};
+
 export type ClientDashboardData = {
   profile: ClientProfile | null;
+  profileExtras: ClientProfileExtras | null;
   requests: ClientRequest[];
   projects: ClientProject[];
   payments: ClientPayment[];
@@ -113,7 +130,7 @@ export async function loadClientDashboard(userId: string): Promise<ClientDashboa
     console.error(`[client portal] ${table}: ${error.message}`);
     warnings.push(`${table}: ${error.message}`);
   };
-  const [profile, requests, projects, payments, notifications, reviews] = await Promise.all([
+  const [profile, requests, projects, payments, notifications, reviews, extras] = await Promise.all([
     client
       .from("profiles")
       .select("id,full_name,phone,avatar_url,account_status,created_at")
@@ -144,6 +161,7 @@ export async function loadClientDashboard(userId: string): Promise<ClientDashboa
       .select("id,project_id,rating,comment,is_approved,created_at")
       .eq("client_id", userId)
       .order("created_at", { ascending: false }),
+    client.from("profiles").select(PROFILE_EXTRA_FIELDS.join(",")).eq("id", userId).maybeSingle(),
   ]);
   recordError("profiles", profile.error);
   recordError("requests", requests.error);
@@ -200,6 +218,14 @@ export async function loadClientDashboard(userId: string): Promise<ClientDashboa
 
   return {
     profile: (profile.error ? null : profile.data) as ClientProfile | null,
+    profileExtras: extras.error
+      ? null
+      : (Object.fromEntries(
+          PROFILE_EXTRA_FIELDS.map((field) => {
+            const value = (extras.data as Record<string, unknown> | null)?.[field];
+            return [field, typeof value === "string" ? value : null];
+          }),
+        ) as ClientProfileExtras),
     requests: requestRows,
     projects: projectRows,
     payments: (payments.error ? [] : (payments.data ?? [])) as ClientPayment[],
@@ -281,7 +307,10 @@ export function subscribeToClientDashboard(
 }
 
 // Client writes. Row-level security limits each one to the signed-in client's own rows.
-export async function updateClientProfile(userId: string, fields: { full_name: string; phone: string | null }) {
+export async function updateClientProfile(
+  userId: string,
+  fields: { full_name: string; phone: string | null } & Partial<ClientProfileExtras>,
+) {
   const { error } = await requireSupabase().from("profiles").update(fields).eq("id", userId);
   throwIfError(error);
 }
@@ -337,4 +366,38 @@ export async function markNotificationsRead(userId: string) {
     .eq("user_id", userId)
     .eq("is_read", false);
   throwIfError(error);
+}
+
+/** A short, stable client number made from the account id. */
+export function clientNumber(userId: string) {
+  return `AT-${userId.replaceAll("-", "").slice(0, 8).toUpperCase()}`;
+}
+
+/** Who wrote a message, as the client sees it: their own id is the client, anyone else is the team. */
+export function messageRole(senderId: string, clientId: string): "client" | "admin" {
+  return senderId === clientId ? "client" : "admin";
+}
+
+/**
+ * One conversation per project and per request, each with its messages oldest first.
+ * Conversations with the newest activity come first; ones with no messages yet come last.
+ */
+export function buildClientThreads(
+  data: Pick<ClientDashboardData, "projects" | "requests" | "messages">,
+): ClientThread[] {
+  const threads: ClientThread[] = [
+    ...data.projects.map((p) => ({ key: `project:${p.id}`, kind: "project" as const, id: p.id, title: p.title, number: p.project_number, messages: [] as ClientMessage[], lastAt: "" })),
+    ...data.requests.map((r) => ({ key: `request:${r.id}`, kind: "request" as const, id: r.id, title: r.title, number: r.request_number, messages: [] as ClientMessage[], lastAt: "" })),
+  ];
+  const byKey = new Map(threads.map((thread) => [thread.key, thread]));
+  for (const message of data.messages) {
+    const thread = byKey.get(message.project_id ? `project:${message.project_id}` : `request:${message.request_id ?? ""}`);
+    if (!thread) continue;
+    thread.messages.push(message);
+    if ((message.created_at ?? "") > thread.lastAt) thread.lastAt = message.created_at ?? "";
+  }
+  for (const thread of threads) {
+    thread.messages.sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? ""));
+  }
+  return threads.sort((a, b) => b.lastAt.localeCompare(a.lastAt));
 }
