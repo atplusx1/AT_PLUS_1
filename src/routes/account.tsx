@@ -16,8 +16,10 @@ import {
   Users,
   LogOut,
   Menu,
+  Sparkles,
 } from "lucide-react";
 import { Children, useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { AssistantPanel } from "@/components/assistant";
 import { useSession } from "@/lib/auth";
 import { usePrefs } from "@/lib/preferences";
 import {
@@ -52,6 +54,7 @@ const clientNav = [
   ["new-request", "طلب خدمة جديدة", "New request", Plus],
   ["requests", "طلباتي", "My requests", ReceiptText],
   ["projects", "مشروعاتي", "My projects", FolderKanban],
+  ["assistant", "المساعد الذكي", "AT Assistant", Sparkles],
   ["messages", "المحادثات", "Messages", MessageCircle],
   ["notifications", "الإشعارات", "Notifications", Bell],
   ["billing", "الفواتير والمدفوعات", "Billing", WalletCards],
@@ -544,6 +547,7 @@ function PortalContent({
   if (active === "support") {
     return <SupportSection data={data} userId={userId} error={visibleError} onChanged={refresh} setActive={setActive} />;
   }
+  if (active === "assistant") return <AssistantPanel variant="page" />;
   if (active === "referral") return <ReferralSection />;
   if (active === "settings") return <SettingsSection />;
   return null;

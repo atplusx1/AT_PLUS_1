@@ -18,6 +18,7 @@ import { RouteNotFound } from "../components/sections";
 import { PREFS_BOOT_SCRIPT, PreferencesProvider } from "../lib/preferences";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "../lib/auth";
+import { AssistantProvider, AssistantWidget } from "../components/assistant";
 
 function NotFoundComponent() {
   return <RouteNotFound />;
@@ -126,6 +127,7 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <PreferencesProvider>
         <AuthProvider>
+          <AssistantProvider>
           <div className="flex min-h-screen flex-col">
             {!isPortal ? <Navbar /> : null}
             <main className="flex-1">
@@ -134,6 +136,8 @@ function RootComponent() {
             </main>
             {!isPortal ? <Footer /> : null}
           </div>
+          <AssistantWidget />
+          </AssistantProvider>
         </AuthProvider>
       </PreferencesProvider>
     </QueryClientProvider>
