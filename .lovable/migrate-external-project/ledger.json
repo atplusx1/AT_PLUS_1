@@ -1,0 +1,7 @@
+[
+  {"capability":"code","source":"github atplusx1/AT_PLUS_1 @36e5720","outcome":"copied as-is (same Lovable TanStack Start stack)","status":"verified","next_action":null},
+  {"capability":"database + auth","source":"user's own Supabase project wfebqbxzjcpinliwbenk","outcome":"kept in place at the user's explicit request; not moved to Lovable Cloud","status":"accepted","next_action":null},
+  {"capability":"records, users, storage","source":"same Supabase project","outcome":"untouched, app reads them live","status":"accepted","next_action":null},
+  {"capability":"AI assistant backend","source":"existing Supabase edge function ai-chat + ai_* tables (code and columns not in the repo)","outcome":"site chat calls ai-chat; request/response shape is assumed","status":"pending","next_action":"user shares the ai-chat function code or connects the Supabase project so the shape and the daily limits can be confirmed"},
+  {"capability":"per-user daily AI limit","source":"spec","outcome":"must be enforced inside ai-chat; site shows the limit message on HTTP 429","status":"pending","next_action":"needs access to the ai-chat function"}
+]
