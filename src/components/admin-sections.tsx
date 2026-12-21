@@ -29,6 +29,7 @@ import {
 } from "@/lib/status";
 import { AdminBadge, ChatBubble, ChatComposer, ChatScroll } from "./chat";
 import { area, card, FormStatus, input, primary, useSave } from "./portal-sections";
+import { RequestDetailsView, UploadLimitsCard } from "./request-form";
 
 export type AdminSectionProps = { data: AdminData; adminId: string; refresh: () => void };
 
@@ -234,6 +235,7 @@ function RequestCard({ request, data, refresh }: { request: AdminRequest; data: 
           {tr("ميزانية العميل:", "Client budget:")} {request.budget_min ?? "—"} – {request.budget_max ?? "—"} {request.currency ?? ""}
         </p>
       ) : null}
+      <RequestDetailsView specs={request.specs} designPrefs={request.design_prefs} />
       <form onSubmit={submit} className="mt-4 grid gap-3 sm:grid-cols-3">
         <StatusSelect label={tr("الحالة", "Status")} value={status} options={REQUEST_STATUSES} onChange={setStatus} />
         <label className="grid gap-2 text-sm">
@@ -281,6 +283,7 @@ export function AdminRequests({ data, refresh }: AdminSectionProps) {
   const { tr } = usePrefs();
   return (
     <Section title={tr("الطلبات", "Requests")} count={data.requests.length}>
+      <UploadLimitsCard />
       {data.requests.length ? (
         data.requests.map((r) => <RequestCard key={r.id} request={r} data={data} refresh={refresh} />)
       ) : (

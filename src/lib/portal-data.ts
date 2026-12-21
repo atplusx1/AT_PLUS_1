@@ -138,7 +138,7 @@ export async function loadClientDashboard(userId: string): Promise<ClientDashboa
       .maybeSingle(),
     client
       .from("requests")
-      .select("id,request_number,title,site_type,status,created_at,updated_at")
+      .select("id,request_number,title,site_type,status,created_at,updated_at,description,specs,design_prefs")
       .eq("client_id", userId)
       .order("created_at", { ascending: false }),
     client

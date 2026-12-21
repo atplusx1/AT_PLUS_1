@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { Children, useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { AssistantPanel } from "@/components/assistant";
+import { RequestDetailsView, RequestForm } from "@/components/request-form";
 import { useSession } from "@/lib/auth";
 import { usePrefs } from "@/lib/preferences";
 import {
@@ -419,13 +420,18 @@ function PortalContent({
         error={visibleError}
       >
         {data.requests.map((request) => (
-          <DataRow
-            key={request.id}
-            title={request.title}
-            detail={`${request.request_number} · ${pick(statusLabel(request.site_type))}`}
-            status={request.status}
-            date={request.created_at}
-          />
+          <div key={request.id}>
+            <DataRow
+              title={request.title}
+              detail={`${request.request_number} · ${pick(statusLabel(request.site_type))}`}
+              status={request.status}
+              date={request.created_at}
+            />
+            {request.description ? (
+              <p className="mt-2 px-1 text-sm whitespace-pre-wrap text-slate-300">{request.description}</p>
+            ) : null}
+            <RequestDetailsView specs={request.specs} designPrefs={request.design_prefs} />
+          </div>
         ))}
       </DataPage>
     );
@@ -551,165 +557,6 @@ function PortalContent({
   if (active === "referral") return <ReferralSection />;
   if (active === "settings") return <SettingsSection />;
   return null;
-}
-
-function RequestForm({ userId, onCreated }: { userId: string; onCreated: () => void }) {
-  const { tr } = usePrefs();
-  const [title, setTitle] = useState("");
-  const [siteType, setSiteType] = useState("website");
-  const [description, setDescription] = useState("");
-  const [budgetMin, setBudgetMin] = useState("");
-  const [budgetMax, setBudgetMax] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [submitted, setSubmitted] = useState(false);
-  const [saving, setSaving] = useState(false);
-
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setError(null);
-    setSubmitted(false);
-    const min = budgetMin ? Number(budgetMin) : null;
-    const max = budgetMax ? Number(budgetMax) : null;
-    if (!userId || !supabase) {
-      setError(
-        tr(
-          "تعذّر التحقق من الحساب أو الاتصال بقاعدة البيانات.",
-          "Could not verify the account or connect to the database.",
-        ),
-      );
-      return;
-    }
-    if (min !== null && (!Number.isFinite(min) || min < 0)) {
-      setError(tr("أدخل حدًا أدنى صحيحًا للميزانية.", "Enter a valid minimum budget."));
-      return;
-    }
-    if (max !== null && (!Number.isFinite(max) || max < 0 || (min !== null && max < min))) {
-      setError(
-        tr(
-          "أدخل حدًا أعلى صحيحًا لا يقل عن الحد الأدنى.",
-          "Enter a valid maximum budget greater than or equal to the minimum.",
-        ),
-      );
-      return;
-    }
-    setSaving(true);
-    const { error: insertError } = await supabase.from("requests").insert({
-      client_id: userId,
-      request_number: `REQ-${crypto.randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase()}`,
-      title: title.trim(),
-      site_type: siteType,
-      description: description.trim() || null,
-      budget_min: min,
-      budget_max: max,
-    });
-    setSaving(false);
-    if (insertError) {
-      console.error("[client portal] failed to create service request", insertError);
-      setError(insertError.message);
-      return;
-    }
-    setSubmitted(true);
-    onCreated();
-  };
-
-  return (
-    <section className="mx-auto max-w-[1500px] rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5 sm:p-7">
-      <h2 className="text-xl font-bold">{tr("طلب خدمة جديدة", "New service request")}</h2>
-      <p className="mt-2 text-sm text-slate-400">
-        {tr(
-          "اكتب تفاصيل مشروعك وسيصل طلبك إلى فريقنا مباشرة.",
-          "Describe your project and your request goes straight to our team.",
-        )}
-      </p>
-      <form onSubmit={(event) => void submit(event)} className="mt-6 grid gap-4 lg:grid-cols-2">
-        <label className="grid gap-2 text-sm">
-          {tr("اسم المشروع", "Project name")}
-          <input
-            required
-            maxLength={150}
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            className="h-11 rounded-xl border border-white/10 bg-[#0d1120] px-3 outline-none focus:border-[#64d9ff]/50"
-          />
-        </label>
-        <label className="grid gap-2 text-sm">
-          {tr("نوع الخدمة", "Service type")}
-          <select
-            value={siteType}
-            onChange={(event) => setSiteType(event.target.value)}
-            className="h-11 rounded-xl border border-white/10 bg-[#0d1120] px-3 outline-none focus:border-[#64d9ff]/50"
-          >
-            <option value="website">{tr("موقع إلكتروني", "Website")}</option>
-            <option value="ecommerce">{tr("متجر إلكتروني", "E-commerce")}</option>
-            <option value="landing_page">{tr("صفحة هبوط", "Landing page")}</option>
-            <option value="ui_ux">{tr("تصميم واجهات", "UI/UX design")}</option>
-            <option value="web_app">{tr("تطبيق ويب أو نظام", "Web app or system")}</option>
-            <option value="maintenance">
-              {tr("صيانة وتطوير", "Maintenance and improvements")}
-            </option>
-            <option value="other">{tr("أخرى", "Other")}</option>
-          </select>
-        </label>
-        <label className="grid gap-2 text-sm lg:col-span-2">
-          {tr("وصف المشروع", "Project description")}
-          <textarea
-            maxLength={5000}
-            rows={5}
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            className="rounded-xl border border-white/10 bg-[#0d1120] p-3 outline-none focus:border-[#64d9ff]/50"
-          />
-        </label>
-        <div className="grid gap-4 sm:grid-cols-2 lg:col-span-2">
-          <label className="grid gap-2 text-sm">
-            {tr("الميزانية من (اختياري)", "Budget from (optional)")}
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              value={budgetMin}
-              onChange={(event) => setBudgetMin(event.target.value)}
-              className="h-11 rounded-xl border border-white/10 bg-[#0d1120] px-3 outline-none focus:border-[#64d9ff]/50"
-            />
-          </label>
-          <label className="grid gap-2 text-sm">
-            {tr("إلى (اختياري)", "To (optional)")}
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              value={budgetMax}
-              onChange={(event) => setBudgetMax(event.target.value)}
-              className="h-11 rounded-xl border border-white/10 bg-[#0d1120] px-3 outline-none focus:border-[#64d9ff]/50"
-            />
-          </label>
-        </div>
-        {error ? (
-          <p
-            role="alert"
-            className="rounded-xl border border-red-400/20 bg-red-400/5 p-3 text-sm text-red-200 lg:col-span-2"
-          >
-            {error}
-          </p>
-        ) : null}
-        {submitted ? (
-          <p
-            role="status"
-            className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-3 text-sm text-emerald-200 lg:col-span-2"
-          >
-            {tr("تم إرسال طلبك بنجاح.", "Your request was submitted successfully.")}
-          </p>
-        ) : null}
-        <button
-          type="submit"
-          disabled={saving}
-          className="h-11 rounded-xl bg-gradient-to-l from-[#54bfff] to-[#7b61ff] px-6 text-sm font-bold disabled:opacity-60 lg:w-fit"
-        >
-          {saving ? tr("جارٍ الإرسال...", "Submitting...") : tr("إرسال الطلب", "Submit request")}
-        </button>
-      </form>
-    </section>
-  );
 }
 
 function DataList({

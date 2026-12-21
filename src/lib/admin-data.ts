@@ -21,6 +21,8 @@ export type AdminRequest = {
   rejection_reason: string | null;
   status: string | null;
   created_at: string | null;
+  specs?: unknown;
+  design_prefs?: unknown;
 };
 
 export type AdminProject = {
@@ -126,7 +128,7 @@ export async function loadAdminData(): Promise<AdminData> {
       client.from("profiles").select("id,full_name,phone,avatar_url,account_status,created_at").order("created_at", latest).limit(500),
       client
         .from("requests")
-        .select("id,request_number,client_id,title,site_type,description,budget_min,budget_max,currency,quoted_price,quoted_days,admin_notes,rejection_reason,status,created_at")
+        .select("id,request_number,client_id,title,site_type,description,budget_min,budget_max,currency,quoted_price,quoted_days,admin_notes,rejection_reason,status,created_at,specs,design_prefs")
         .order("created_at", latest)
         .limit(500),
       client
