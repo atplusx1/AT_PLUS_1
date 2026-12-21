@@ -1,7 +1,6 @@
 # Roadmap
-- [x] Assistant answers again (503 fixed), saves chats, enforces the per-user daily limit, runs on Lovable AI
-- [x] Chat window: history, search, feedback, confirmable website request, human handoff, admin mode
-- [x] Floating assistant icon can be dragged and stays where it was left (not yet checked in a browser)
-- [ ] Admin "AI management" screen: owner edits the daily limit for clients and admins, per-user limits, model, prompt, on/off (waits on workspace credits)
-- [ ] Knowledge base screen for admins (table `ai_knowledge` exists; screen waits on workspace credits)
-- [ ] Eye button on every password field (waits on workspace credits)
+- [x] Assistant calls Google Gemini directly with the owner's key; Lovable AI removed (needs GEMINI_API_KEY in the project's secrets before it answers)
+- [x] Confirmed actions: client website request, support message, change request; admin request/project updates, client message, notification, knowledge entry (not yet checked in a browser)
+- [x] Sign-up and sign-in inside the chat window; eye button on password fields (not yet checked in a browser)
+- [ ] Owner adds GEMINI_API_KEY to the project's secrets (the copy in Supabase secrets cannot be read by the site)
+- [ ] Admin "AI management" screen: daily limits for clients, admins and single users, model, prompt, on/off, action switches, usage, feedback, knowledge base (data layer in src/lib/ai-admin.ts is written; the screen waits on workspace credits)

@@ -1,21 +1,19 @@
 // AT Assistant backend: checks who is asking, enforces the daily limit the owner set in the
 // admin panel, grounds the answer in platform data, saves the chat and runs the few allowed actions.
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "@supabase/supabase-js";
+import { actionAllowed, actionForTool, isActionType } from "./ai-actions";
+import { runAction, toolsFor, type Db } from "./ai-actions.server";
 import { mayAsk, resolveDailyLimit, usageOf } from "./ai-limits";
-import { askModel, type ChatTurn, type ModelTool } from "./ai-model.server";
+import { askModel, listGeminiModels, type ChatTurn } from "./ai-model.server";
 import { resolveModel } from "./ai-models";
 
 type Lang = "ar" | "en";
 type Row = Record<string, unknown>;
-// The owner's tables are read without generated row types here; every value is checked before use.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Db = SupabaseClient<any, "public", any>;
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const t = (lang: Lang, ar: string, en: string) => (lang === "en" ? en : ar);
 const str = (v: unknown, max = 4000) => (typeof v === "string" ? v.trim().slice(0, max) : "");
-const numOrNull = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
 const isUuid = (v: unknown): v is string =>
   typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
@@ -34,35 +32,6 @@ function makeClient(url: string, key: string, userToken?: string): Db {
     },
   });
 }
-
-const CLIENT_TOOLS: ModelTool[] = [
-  {
-    name: "propose_website_request",
-    description:
-      "Show the client a summary card of a new website request for confirmation. Call ONLY after you collected the needed details and the client said they want to submit. Never invent missing details; ask instead. The request is created only when the client presses confirm.",
-    parameters: {
-      type: "object",
-      properties: {
-        title: { type: "string", description: "Short request title" },
-        site_type: { type: "string", description: "website, store, landing, portfolio, blog, web_app or other" },
-        description: { type: "string", description: "Organised summary: business, goal, audience, pages, features, design, references, deadline" },
-        pages: { type: "array", items: { type: "string" } },
-        features: { type: "array", items: { type: "string" } },
-        design: { type: "string", description: "Preferred style and colours" },
-        references: { type: "array", items: { type: "string" } },
-        deadline: { type: "string" },
-        budget_min: { type: "number" },
-        budget_max: { type: "number" },
-      },
-      required: ["title", "site_type", "description"],
-    },
-  },
-  {
-    name: "request_human_support",
-    description: "Hand the conversation to a human team member. Call when the client asks for a person or the issue needs human review.",
-    parameters: { type: "object", properties: { reason: { type: "string" } }, required: ["reason"] },
-  },
-];
 
 async function rows(query: PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<Row[]> {
   try {
@@ -129,9 +98,11 @@ async function buildContext(db: Db | null, service: Db, userId: string, admin: b
 }
 
 function systemPrompt(settings: Row, admin: boolean, lang: Lang, context: Row) {
+  const confirmRule =
+    "أي إجراء يغيّر بيانات لا يُنفَّذ مباشرة: استدعِ الأداة المناسبة ليظهر للمستخدم كرت تأكيد، ولا تقل إن الإجراء تم قبل أن يضغط «تأكيد». استخدم أرقام الطلبات والمشروعات والعملاء من البيانات أدناه فقط ولا تخترعها. لا تطلب كلمات مرور أو بيانات دفع ولا تنفّذ عمليات مالية.";
   const mode = admin
-    ? "وضع الإدارة: أنت تساعد مدير المنصة. لخّص الطلبات والمشروعات والعملاء والمدفوعات من البيانات أدناه، اكتشف المعلومات الناقصة والمتأخرات، وساعد في كتابة الردود والمحتوى والتقارير. لا تنفّذ أي تغيير في البيانات؛ اقترح فقط."
-    : "وضع العميل: ساعد العميل في معرفة الخدمات والباقات، تجهيز طلب موقع جديد (اسأل عن النشاط، نوع الموقع، الهدف، الجمهور، الصفحات، التصميم والألوان، المميزات، المواقع المرجعية، الميزانية والموعد؛ سؤال أو سؤالان في كل رسالة)، متابعة مشروعاته من البيانات أدناه فقط، والدعم الفني. عند اكتمال بيانات الطلب وموافقة العميل استدعِ propose_website_request. عند طلب موظف بشري استدعِ request_human_support. أقسام حساب العميل: طلباتي، مشروعاتي، المحادثات، المدفوعات، التسليمات، الملف الشخصي، الإعدادات، الدعم.";
+    ? `وضع الإدارة: أنت تساعد مدير المنصة. لخّص الطلبات والمشروعات والعملاء والمدفوعات من البيانات أدناه، اكتشف المعلومات الناقصة والمتأخرات، وساعد في كتابة الردود والمحتوى والتقارير. يمكنك تجهيز إجراءات للمدير: تحديث طلب (الحالة، عرض السعر، الملاحظات)، تحديث مشروع (الحالة، نسبة الإنجاز، موعد التسليم)، إرسال رسالة أو إشعار لعميل، وإضافة معلومة لقاعدة المعرفة. ${confirmRule}`
+    : `وضع العميل: أجب عن أسئلة العميل عن الخدمات والباقات والأسعار، وساعده في تجهيز طلب موقع جديد (اسأل عن النشاط، نوع الموقع، الهدف، الجمهور، الصفحات، التصميم والألوان، المميزات، المواقع المرجعية، الميزانية والموعد؛ سؤال أو سؤالان في كل رسالة)، متابعة مشروعاته من البيانات أدناه فقط، والدعم الفني. عند اكتمال بيانات الطلب وموافقة العميل استدعِ propose_website_request. إذا أراد العميل إرسال رسالة أو شكوى لفريق الدعم فاكتبها معه ثم استدعِ propose_support_message. إذا أراد تعديلًا على مشروع له فاستدعِ propose_change_request. عند طلب موظف بشري استدعِ request_human_support. أقسام حساب العميل: طلباتي، مشروعاتي، المحادثات، المدفوعات، التسليمات، الملف الشخصي، الإعدادات، الدعم. ${confirmRule}`;
   return [
     str(settings["system_prompt"], 8000),
     settings["persona"] ? `الشخصية وأسلوب الرد: ${str(settings["persona"], 1000)}` : "",
@@ -173,6 +144,7 @@ export async function handleAiChat(request: Request): Promise<Response> {
   // The backend key itself may only run the connection check or a test chat for a named user.
   const isService = token === serviceKey;
   let userId = "";
+  let email = "";
   let userDb: Db | null = null;
   if (isService) {
     if (body["action"] !== "health" && !isUuid(body["as_user"])) return json(400, { error: "bad_request", message: "as_user required" });
@@ -183,6 +155,7 @@ export async function handleAiChat(request: Request): Promise<Response> {
       return json(401, { error: "unauthorized", message: t(lang, "انتهت الجلسة. سجّل الدخول مرة أخرى.", "Session expired. Sign in again.") });
     }
     userId = data.user.id;
+    email = data.user.email ?? "";
     userDb = makeClient(url, publicKey, token);
   }
 
@@ -202,11 +175,22 @@ export async function handleAiChat(request: Request): Promise<Response> {
     }
     const action = str(body["action"], 30) || "chat";
 
-    if (action === "health") {
+    const disabledActions: unknown[] = Array.isArray(settings.disabled_actions) ? settings.disabled_actions : [];
+    const model = resolveModel(settings.model_name);
+
+    if (action === "health" || action === "models") {
       if (!isService && !isAdmin) return json(403, { error: "forbidden", message: "Admins only" });
-      const model = resolveModel(settings.model_name);
+      const keySet = Boolean(process.env["GEMINI_API_KEY"]);
+      if (action === "models") {
+        try {
+          return json(200, { key_set: keySet, models: await listGeminiModels() });
+        } catch (error) {
+          console.error("[ai-chat] model list failed:", error);
+          return json(200, { key_set: keySet, models: [] });
+        }
+      }
       const ping = await askModel({ model, system: "Reply with the single word: ok", turns: [{ role: "user", content: "ping" }], temperature: 0, maxOutputTokens: 256 });
-      return json(200, { ok: ping.ok, model, error: ping.ok ? null : `${ping.code}: ${ping.detail}` });
+      return json(200, { ok: ping.ok, key_set: keySet, model, error: ping.ok ? null : `${ping.code}: ${ping.detail}` });
     }
 
     // Daily allowance: the owner's per-user override, else the role's limit from the admin panel.
@@ -245,10 +229,16 @@ export async function handleAiChat(request: Request): Promise<Response> {
         .eq("role", "assistant")
         .maybeSingle();
       const pending = message?.tool_calls as Row | null | undefined;
-      if (!message || !pending || pending["type"] !== "create_request" || pending["status"] !== "pending") {
+      const type = pending?.["type"];
+      if (!message || !pending || !isActionType(type) || pending["status"] !== "pending") {
         return json(409, { error: "not_pending", message: t(lang, "لا يوجد إجراء بانتظار التأكيد.", "Nothing is waiting for confirmation.") });
       }
-      // Claim the action first so a double click cannot create two requests.
+      // Checked again at confirmation: the caller's role now, the chat's mode, and the owner's switches.
+      const adminChat = conversation.mode === "admin";
+      if ((adminChat && !isAdmin) || !actionAllowed(type, adminChat, disabledActions)) {
+        return json(403, { error: "forbidden", message: t(lang, "هذا الإجراء غير مسموح به.", "This action is not allowed.") });
+      }
+      // Claim the action first so a double click cannot run it twice.
       const { data: claimed } = await service
         .from("ai_messages")
         .update({ tool_calls: { ...pending, status: "running" } })
@@ -258,35 +248,30 @@ export async function handleAiChat(request: Request): Promise<Response> {
       if (!claimed?.length) {
         return json(409, { error: "not_pending", message: t(lang, "تم تنفيذ هذا الإجراء بالفعل.", "This action was already carried out.") });
       }
+      const release = () => service.from("ai_messages").update({ tool_calls: pending }).eq("id", message.id);
       const args = (pending["args"] as Row | undefined) ?? {};
-      const { data: created, error: createError } = await service
-        .from("requests")
-        .insert({
-          request_number: `REQ-${crypto.randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase()}`,
-          client_id: userId,
-          title: str(args["title"], 200) || "طلب موقع جديد",
-          site_type: str(args["site_type"], 60) || "website",
-          description: str(args["description"], 6000),
-          specs: { pages: args["pages"] ?? [], features: args["features"] ?? [], deadline: args["deadline"] ?? null, source: "ai_assistant" },
-          design_prefs: { style: args["design"] ?? null, references: args["references"] ?? [] },
-          budget_min: numOrNull(args["budget_min"]),
-          budget_max: numOrNull(args["budget_max"]),
-        })
-        .select("id,request_number")
-        .single();
-      if (createError || !created) {
-        await service.from("ai_messages").update({ tool_calls: pending }).eq("id", message.id);
-        await log({ conversation_id: conversation.id, kind: "action", status: "error", error_code: "create_request", error_message: (createError?.message ?? "insert failed").slice(0, 480) });
-        return unavailable(`create request: ${createError?.message ?? "no row"}`);
+      let outcome;
+      try {
+        outcome = await runAction(type, args, { db: userDb ?? service, service, userId, email, lang });
+      } catch (error) {
+        await release();
+        const detail = error instanceof Error ? error.message : String(error);
+        await log({ conversation_id: conversation.id, kind: "action", status: "error", error_code: type, error_message: detail.slice(0, 480) });
+        return unavailable(`action ${type}: ${detail}`);
       }
-      const done = { ...pending, status: "done", request_number: created.request_number, request_id: created.id };
+      if (!outcome.ok) {
+        await release();
+        return json(422, { error: "invalid_action", message: outcome.message });
+      }
+      const done = { ...pending, status: "done", ...outcome.result };
       await service.from("ai_messages").update({ tool_calls: done }).eq("id", message.id);
+      const entityId = outcome.result["entity_id"];
       const { error: activityError } = await service.from("activity_logs").insert({
         actor_id: userId,
-        action: "ai_create_request",
-        entity_type: "request",
-        entity_id: created.id,
-        details: { conversation_id: conversation.id, request_number: created.request_number },
+        action: `ai_${type}`,
+        entity_type: str(outcome.result["entity_type"], 60) || null,
+        entity_id: isUuid(entityId) ? entityId : null,
+        details: { conversation_id: conversation.id, args },
       });
       if (activityError) console.error("[ai-chat] activity log failed:", activityError.message);
       await log({ conversation_id: conversation.id, kind: "action", status: "ok" });
@@ -329,14 +314,13 @@ export async function handleAiChat(request: Request): Promise<Response> {
 
     const context = await buildContext(userDb, service, userId, adminMode);
     const started = Date.now();
-    const model = resolveModel(settings.model_name);
     const result = await askModel({
       model,
       system: systemPrompt(settings, adminMode, lang, context),
       turns: [...turns, { role: "user", content: message }],
       temperature: Number(settings.temperature),
       maxOutputTokens: settings.max_output_tokens,
-      ...(adminMode ? {} : { tools: CLIENT_TOOLS }),
+      tools: toolsFor(adminMode, disabledActions),
     });
     const latency = Date.now() - started;
     if (!result.ok) {
@@ -345,7 +329,7 @@ export async function handleAiChat(request: Request): Promise<Response> {
         kind: "chat",
         model,
         latency_ms: latency,
-        status: result.code === "busy" || result.code === "credits" ? "quota_exceeded" : "error",
+        status: result.code === "busy" ? "quota_exceeded" : "error",
         error_code: result.code,
         error_message: result.detail.slice(0, 480),
       });
@@ -359,9 +343,10 @@ export async function handleAiChat(request: Request): Promise<Response> {
     let reply = result.text;
     let pendingAction: Row | null = null;
     let handedOff = false;
-    if (!adminMode && result.call?.name === "propose_website_request") {
-      pendingAction = { type: "create_request", status: "pending", args: result.call.args };
-      reply ||= t(lang, "جهّزت ملخص طلبك. راجِعه ثم اضغط «تأكيد إنشاء الطلب» ليصل إلى فريقنا.", "I prepared your request summary. Review it, then press “Confirm request” to send it to our team.");
+    const proposed = result.call ? actionForTool(result.call.name) : null;
+    if (proposed && result.call && actionAllowed(proposed, adminMode, disabledActions)) {
+      pendingAction = { type: proposed, status: "pending", args: result.call.args };
+      reply ||= t(lang, "جهّزت الإجراء. راجِع التفاصيل ثم اضغط «تأكيد» لتنفيذه.", "I prepared the action. Review the details, then press “Confirm” to carry it out.");
     } else if (!adminMode && result.call?.name === "request_human_support") {
       handedOff = true;
       reply ||= t(lang, "حوّلت محادثتك إلى فريق الدعم، وسيتواصل معك أحد أفراد الفريق قريبًا.", "I passed your conversation to our support team. Someone will contact you soon.");

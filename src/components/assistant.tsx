@@ -7,6 +7,7 @@ import {
   Headset,
   History,
   LogIn,
+  MailCheck,
   Maximize2,
   RotateCcw,
   Search,
@@ -51,8 +52,12 @@ import {
   type ConversationSummary,
   type Rating,
 } from "@/lib/assistant";
-import { useSession } from "@/lib/auth";
+import { ACTIONS } from "@/lib/ai-actions";
+import { authErrorMessage, NOT_CONFIGURED, useSession } from "@/lib/auth";
 import { usePrefs } from "@/lib/preferences";
+import { statusLabel } from "@/lib/status";
+import { supabase } from "@/lib/supabase";
+import { PasswordInput } from "./ui-kit";
 
 type ChatMessage = {
   id: string;
@@ -383,55 +388,92 @@ const clock = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour:
 
 const listOf = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string" && v.trim() !== "") : []);
 
-/** The request summary the assistant prepared; nothing is created until the client confirms. */
+/** One labelled line of an action card; empty values are left out. */
+function CardLine({ label, value }: { label: string; value: unknown }) {
+  const shown = typeof value === "number" ? String(value) : typeof value === "string" ? value.trim() : "";
+  if (!shown) return null;
+  return (
+    <p className="[overflow-wrap:anywhere]">
+      <span className="text-slate-400">{label}: </span>
+      {shown}
+    </p>
+  );
+}
+
+/** What the assistant prepared; nothing is created, sent or changed until the person confirms. */
 function ActionCard({ message }: { message: ChatMessage }) {
-  const { tr } = usePrefs();
+  const { tr, pick } = usePrefs();
   const chat = useAssistant();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const action = message.action;
   if (!action) return null;
   const args = action.args;
-  const line = (label: string, value: unknown) =>
-    typeof value === "string" && value.trim() ? (
-      <p>
-        <span className="text-slate-400">{label}: </span>
-        {value}
-      </p>
-    ) : null;
-  const pages = listOf(args["pages"]);
-  const features = listOf(args["features"]);
+  const status = (value: unknown) => (typeof value === "string" ? pick(statusLabel(value)) : "");
   const budget = [args["budget_min"], args["budget_max"]].filter((v) => typeof v === "number").join(" – ");
   const confirm = async () => {
     setBusy(true);
-    setError(false);
+    setError(null);
     try {
       await chat.confirmAction(message.id);
     } catch (cause) {
       console.error("[assistant] confirm failed", cause);
-      setError(true);
+      setError(
+        cause instanceof AssistantError && cause.kind === "server" && cause.message && !cause.message.startsWith("{")
+          ? cause.message
+          : tr("تعذّر تنفيذ الإجراء. حاول مرة أخرى.", "The action could not be carried out. Try again."),
+      );
     } finally {
       setBusy(false);
     }
   };
+  const done: Record<AssistantAction["type"], string> = {
+    create_request: tr(`تم إنشاء الطلب ${action.request_number ?? ""}. تجده في «طلباتي».`, `Request ${action.request_number ?? ""} was created. Find it under “My requests”.`),
+    support_message:
+      action.sent_to === "inbox"
+        ? tr("وصلت رسالتك إلى فريق الدعم.", "Your message reached the support team.")
+        : tr("أُرسلت رسالتك. تجدها في «المحادثات».", "Your message was sent. Find it under “Messages”."),
+    change_request: tr("تم تسجيل طلب التعديل. تابعه من «الدعم الفني».", "The change request was recorded. Follow it under “Support”."),
+    update_request: tr("تم تحديث الطلب.", "The request was updated."),
+    update_project: tr("تم تحديث المشروع.", "The project was updated."),
+    message_client: tr("أُرسلت الرسالة إلى العميل.", "The message was sent to the client."),
+    notify_client: tr("أُرسل الإشعار إلى العميل.", "The notification was sent to the client."),
+    add_knowledge: tr("أُضيفت المعلومة إلى قاعدة المعرفة.", "The entry was added to the knowledge base."),
+  };
+  const long = (value: unknown) =>
+    typeof value === "string" && value.trim() ? <p className="my-1 whitespace-pre-wrap text-slate-300 [overflow-wrap:anywhere]">{value}</p> : null;
   return (
     <div data-testid="assistant-action" className="mt-2 rounded-2xl border border-[#38d6ff]/30 bg-[#0c1428] p-3.5 text-[12.5px] leading-6 text-slate-200">
       <div className="mb-1.5 flex items-center gap-2 font-bold text-[#8fe3ff]">
         <ClipboardCheck className="size-4" />
-        {tr("ملخص طلب الموقع", "Website request summary")}
+        {pick(ACTIONS[action.type].label)}
       </div>
-      {line(tr("العنوان", "Title"), args["title"])}
-      {line(tr("نوع الموقع", "Site type"), args["site_type"])}
-      {typeof args["description"] === "string" ? <p className="my-1 whitespace-pre-wrap text-slate-300">{args["description"]}</p> : null}
-      {pages.length ? line(tr("الصفحات", "Pages"), pages.join("، ")) : null}
-      {features.length ? line(tr("المميزات", "Features"), features.join("، ")) : null}
-      {line(tr("التصميم", "Design"), args["design"])}
-      {line(tr("الموعد", "Deadline"), args["deadline"])}
-      {budget ? line(tr("الميزانية", "Budget"), budget) : null}
+      <CardLine label={tr("رقم الطلب", "Request")} value={args["request_number"]} />
+      <CardLine label={tr("رقم المشروع", "Project")} value={args["project_number"]} />
+      <CardLine label={tr("رقم العميل", "Client number")} value={args["customer_number"]} />
+      <CardLine label={tr("العنوان", "Title")} value={args["title"] ?? args["subject"]} />
+      {action.type === "create_request" ? <CardLine label={tr("نوع الموقع", "Site type")} value={status(args["site_type"])} /> : null}
+      {action.type !== "create_request" ? <CardLine label={tr("الحالة الجديدة", "New status")} value={status(args["status"])} /> : null}
+      <CardLine label={tr("نسبة الإنجاز", "Progress")} value={typeof args["progress"] === "number" ? `${args["progress"]}%` : ""} />
+      <CardLine label={tr("موعد التسليم", "Due date")} value={args["due_date"]} />
+      <CardLine label={tr("عرض السعر", "Quoted price")} value={args["quoted_price"]} />
+      <CardLine label={tr("مدة التنفيذ بالأيام", "Days to deliver")} value={args["quoted_days"]} />
+      <CardLine label={tr("ملاحظات", "Notes")} value={args["admin_notes"]} />
+      <CardLine label={tr("سبب الرفض", "Rejection reason")} value={args["rejection_reason"]} />
+      <CardLine label={tr("التصنيف", "Category")} value={args["category"]} />
+      {long(args["description"])}
+      {long(args["message"])}
+      {long(args["body"])}
+      {long(args["content"])}
+      <CardLine label={tr("الصفحات", "Pages")} value={listOf(args["pages"]).join("، ")} />
+      <CardLine label={tr("المميزات", "Features")} value={listOf(args["features"]).join("، ")} />
+      <CardLine label={tr("التصميم", "Design")} value={args["design"]} />
+      <CardLine label={tr("الموعد", "Deadline")} value={args["deadline"]} />
+      <CardLine label={tr("الميزانية", "Budget")} value={budget} />
       {action.status === "done" ? (
         <p role="status" className="mt-2 flex items-center gap-1.5 font-bold text-emerald-300">
-          <Check className="size-4" />
-          {tr(`تم إنشاء الطلب ${action.request_number ?? ""}. تجده في «طلباتي».`, `Request ${action.request_number ?? ""} was created. Find it under “My requests”.`)}
+          <Check className="size-4 shrink-0" />
+          {done[action.type]}
         </p>
       ) : (
         <button
@@ -441,10 +483,122 @@ function ActionCard({ message }: { message: ChatMessage }) {
           className="mt-2.5 inline-flex h-9 items-center gap-2 rounded-xl bg-linear-to-r from-[#7c5cff] to-[#38bdf8] px-4 text-[12.5px] font-bold text-white disabled:opacity-50"
         >
           <Check className="size-4" />
-          {busy ? tr("جارٍ الإنشاء…", "Creating…") : tr("تأكيد إنشاء الطلب", "Confirm request")}
+          {busy ? tr("جارٍ التنفيذ…", "Working…") : tr("تأكيد", "Confirm")}
         </button>
       )}
-      {error ? <p role="alert" className="mt-2 text-amber-200">{tr("تعذّر إنشاء الطلب. حاول مرة أخرى.", "Could not create the request. Try again.")}</p> : null}
+      {error ? <p role="alert" className="mt-2 text-amber-200">{error}</p> : null}
+    </div>
+  );
+}
+
+/** Lets a visitor create an account or sign in without leaving the chat window. The password goes straight to the sign-in service, never to the AI. */
+function GuestAuth() {
+  const { tr, pick } = usePrefs();
+  const [mode, setMode] = useState<"signup" | "signin">("signup");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const field = "h-10 w-full rounded-xl border border-white/10 bg-[#0d1124] px-3 text-[13px] text-white outline-hidden placeholder:text-slate-500 focus:border-[#8b6cff]/60";
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    const cleanEmail = email.trim();
+    if (mode === "signup" && name.trim().length < 2) return setError(tr("اكتب اسمك الكامل.", "Enter your full name."));
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return setError(tr("اكتب بريدًا إلكترونيًا صحيحًا.", "Enter a valid email address."));
+    if (password.length < 8) return setError(tr("كلمة المرور يجب ألا تقل عن 8 أحرف.", "The password must be at least 8 characters."));
+    if (!supabase) return setError(pick(NOT_CONFIGURED));
+    setBusy(true);
+    try {
+      if (mode === "signin") {
+        const { error: authError } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
+        if (authError) setError(pick(authErrorMessage(authError.message)));
+        return;
+      }
+      const { data, error: authError } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password,
+        options: { emailRedirectTo: window.location.origin, data: { full_name: name.trim() } },
+      });
+      if (authError) return setError(pick(authErrorMessage(authError.message)));
+      // An address that already has an account comes back with no identities and gets no email.
+      if (data.user && (data.user.identities ?? []).length === 0) {
+        setMode("signin");
+        return setError(tr("هذا البريد له حساب بالفعل. سجّل الدخول.", "This email already has an account. Sign in instead."));
+      }
+      if (!data.session) setSentTo(cleanEmail);
+    } catch (cause) {
+      console.error("[assistant] sign-up failed", cause);
+      setError(pick(authErrorMessage(cause instanceof Error ? cause.message : "network error")));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (sentTo) {
+    return (
+      <div role="status" className="mx-auto max-w-xs pt-6 text-center">
+        <MailCheck className="mx-auto size-12 text-emerald-300" />
+        <p className="mt-3 text-sm font-bold">{tr("تم إنشاء حسابك", "Your account was created")}</p>
+        <p className="mt-2 text-[13px] leading-6 text-slate-400">
+          {tr("أرسلنا رابط التفعيل إلى", "We sent an activation link to")} <strong dir="ltr" className="text-slate-200">{sentTo}</strong>
+          {tr(". فعّل حسابك ثم ارجع لتبدأ المحادثة.", ". Activate your account, then come back to start chatting.")}
+        </p>
+      </div>
+    );
+  }
+  const tab = (value: "signup" | "signin", label: string) => (
+    <button
+      type="button"
+      onClick={() => {
+        setMode(value);
+        setError(null);
+      }}
+      aria-pressed={mode === value}
+      className={`h-9 flex-1 rounded-lg text-[12.5px] font-bold transition ${mode === value ? "bg-[#7b61ff]/25 text-white" : "text-slate-400 hover:text-white"}`}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className="mx-auto max-w-xs pt-2 text-center">
+      <AssistantOrb className="mx-auto size-14" />
+      <p className="mt-3 text-base font-extrabold">{tr("مرحبًا، أنا AT Assistant", "Hi, I'm AT Assistant")}</p>
+      <p className="mt-1.5 text-[12.5px] leading-6 text-slate-400">
+        {tr("أنشئ حسابك من هنا في لحظات لتسأل، تطلب موقعك، وتراسل الدعم.", "Create your account right here to ask questions, request your website and message support.")}
+      </p>
+      <form onSubmit={(event) => void submit(event)} noValidate data-testid="assistant-guest" className="mt-4 grid gap-2.5 text-start">
+        <div className="flex gap-1 rounded-xl border border-white/10 bg-[#0d1124] p-1">
+          {tab("signup", tr("حساب جديد", "New account"))}
+          {tab("signin", tr("تسجيل الدخول", "Sign in"))}
+        </div>
+        {mode === "signup" ? (
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} autoComplete="name" aria-label={tr("الاسم الكامل", "Full name")} placeholder={tr("الاسم الكامل", "Full name")} className={field} />
+        ) : null}
+        <input type="email" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={255} autoComplete="email" aria-label={tr("البريد الإلكتروني", "Email")} placeholder="name@example.com" className={field} />
+        <PasswordInput
+          dir="ltr"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete={mode === "signup" ? "new-password" : "current-password"}
+          aria-label={tr("كلمة المرور", "Password")}
+          placeholder={tr("كلمة المرور", "Password")}
+          className={field}
+        />
+        {error ? <p role="alert" className="text-[12px] leading-5 text-amber-200">{error}</p> : null}
+        <button type="submit" disabled={busy} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-linear-to-r from-[#7c5cff] to-[#38bdf8] text-sm font-bold text-white disabled:opacity-50">
+          <LogIn className="size-4" />
+          {busy ? tr("لحظة…", "One moment…") : mode === "signup" ? tr("إنشاء الحساب", "Create account") : tr("تسجيل الدخول", "Sign in")}
+        </button>
+        {mode === "signin" ? (
+          <Link to="/forgot-password" className="text-center text-[12px] text-[#9fb4ff] hover:underline">
+            {tr("نسيت كلمة المرور؟", "Forgot your password?")}
+          </Link>
+        ) : null}
+      </form>
     </div>
   );
 }
@@ -634,7 +788,7 @@ const SUGGESTIONS: [string, string][] = [
   ["ما هي خدمات AT_PLUS_1؟", "What services does AT_PLUS_1 offer?"],
   ["أريد إنشاء موقع جديد", "I want a new website"],
   ["ما حالة مشروعي الحالية؟", "What is my project's status?"],
-  ["أحتاج دعمًا فنيًا", "I need technical support"],
+  ["أريد إرسال رسالة لفريق الدعم", "I want to send a message to support"],
 ];
 
 function HistoryPanel({ onClose }: { onClose: () => void }) {
@@ -875,26 +1029,7 @@ export function AssistantPanel({ variant, onClose }: { variant: "widget" | "page
 
       <div className="relative min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-5 [scrollbar-width:thin]">
         {!chat.signedIn ? (
-          <div className="grid h-full place-items-center text-center">
-            <div className="max-w-xs">
-              <AssistantOrb className="mx-auto size-16" />
-              <p className="mt-4 text-base font-extrabold">{tr("مرحبًا، أنا AT Assistant", "Hi, I'm AT Assistant")}</p>
-              <p className="mt-2 text-[13px] leading-6 text-slate-400">
-                {tr(
-                  "سجّل الدخول إلى حسابك لتبدأ المحادثة وتتابع طلباتك ومشروعاتك.",
-                  "Sign in to your account to start chatting and follow your requests and projects.",
-                )}
-              </p>
-              <Link
-                to="/login"
-                onClick={onClose}
-                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-linear-to-r from-[#7c5cff] to-[#38bdf8] px-5 py-2.5 text-sm font-bold text-white shadow-[0_10px_30px_-12px_rgba(124,92,255,.9)]"
-              >
-                <LogIn className="size-4" />
-                {tr("تسجيل الدخول", "Sign in")}
-              </Link>
-            </div>
-          </div>
+          <GuestAuth />
         ) : chat.messages.length === 0 ? (
           <div className="mx-auto max-w-md pt-4 text-center">
             <AssistantOrb className="mx-auto size-16" />
@@ -903,7 +1038,7 @@ export function AssistantPanel({ variant, onClose }: { variant: "widget" | "page
               {disabled
                 ? tr(chat.config?.disabled.ar ?? "", chat.config?.disabled.en ?? "")
                 : adminMode
-                  ? tr("ألخّص لك الطلبات والمشروعات والعملاء، وأساعدك في كتابة الردود والتقارير.", "I summarise requests, projects and clients, and help you write replies and reports.")
+                  ? tr("ألخّص لك الطلبات والمشروعات والعملاء، وأجهّز لك تحديث الطلبات والمشروعات ومراسلة العملاء، وكل إجراء ينتظر تأكيدك.", "I summarise requests, projects and clients, and prepare request and project updates and client messages. Every action waits for your confirmation.")
                   : (chat.config && tr(chat.config.welcome.ar, chat.config.welcome.en)) ||
                     tr(
                       "أساعدك في معرفة خدماتنا، تجهيز طلب موقعك، متابعة مشروعاتك، والدعم الفني.",

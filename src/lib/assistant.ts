@@ -1,3 +1,4 @@
+import { isActionType, type ActionType } from "./ai-actions";
 import { supabase } from "./supabase";
 
 // The site's own assistant endpoint. It checks the signed-in user's token and enforces the daily limit.
@@ -8,10 +9,12 @@ export type AssistantMode = "client" | "admin";
 export type AssistantUsage = { used: number | undefined; limit: number | undefined; remaining: number | undefined };
 export type AssistantFailure = "auth" | "limit" | "disabled" | "busy" | "network" | "server";
 export type AssistantAction = {
-  type: "create_request";
+  type: ActionType;
   status: "pending" | "running" | "done";
   args: Record<string, unknown>;
   request_number?: string;
+  /** Where a support message went: the project or request conversation, or the team's inbox. */
+  sent_to?: string;
 };
 export type Rating = "helpful" | "not_helpful" | "report";
 
@@ -53,14 +56,17 @@ export function classifyFailure(status: number, body: unknown): AssistantFailure
 }
 
 export function parseAction(value: unknown): AssistantAction | null {
-  if (!isObject(value) || value["type"] !== "create_request") return null;
+  if (!isObject(value)) return null;
+  const type = value["type"];
+  if (!isActionType(type)) return null;
   const status = value["status"];
   if (status !== "pending" && status !== "running" && status !== "done") return null;
   return {
-    type: "create_request",
+    type,
     status,
     args: isObject(value["args"]) ? value["args"] : {},
     ...(typeof value["request_number"] === "string" ? { request_number: value["request_number"] } : {}),
+    ...(typeof value["sent_to"] === "string" ? { sent_to: value["sent_to"] } : {}),
   };
 }
 
@@ -86,7 +92,8 @@ async function call(token: string, payload: Json, signal?: AbortSignal): Promise
   }
   if (!response.ok || !isObject(body)) {
     console.error(`[assistant] request failed [${response.status}]`, raw.slice(0, 300));
-    throw new AssistantError(classifyFailure(response.status, body), raw.slice(0, 200));
+    const said = isObject(body) ? text(body["message"]) : "";
+    throw new AssistantError(classifyFailure(response.status, body), said || raw.slice(0, 200));
   }
   return body;
 }
@@ -142,10 +149,17 @@ export async function confirmAssistantAction(input: {
   return action;
 }
 
-export type AssistantHealth = { ok: boolean; model: string; error: string | null };
+export type AssistantHealth = { ok: boolean; keySet: boolean; model: string; error: string | null };
 export async function checkAssistantHealth(token: string): Promise<AssistantHealth> {
   const body = await call(token, { action: "health" });
-  return { ok: body["ok"] === true, model: text(body["model"]), error: text(body["error"]) || null };
+  return { ok: body["ok"] === true, keySet: body["key_set"] === true, model: text(body["model"]), error: text(body["error"]) || null };
+}
+
+/** The Gemini models the owner's key can use (admins only). */
+export async function loadGeminiModels(token: string): Promise<{ keySet: boolean; models: string[] }> {
+  const body = await call(token, { action: "models" });
+  const models = Array.isArray(body["models"]) ? body["models"].filter((m): m is string => typeof m === "string") : [];
+  return { keySet: body["key_set"] === true, models };
 }
 
 // Reads and writes below go straight to the database; row-level security limits them to the signed-in user.

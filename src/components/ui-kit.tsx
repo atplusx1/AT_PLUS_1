@@ -1,4 +1,6 @@
-import type { InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from "react";
+import { Eye, EyeOff } from "lucide-react";
+import { useState, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
+import { usePrefs } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
 
 const base =
@@ -27,8 +29,34 @@ export function Field({ label, error, id, ...props }: FieldProps & InputHTMLAttr
       <label htmlFor={id} className="mb-2 block text-sm font-medium text-foreground">
         {label}
       </label>
-      <input id={id} className={inputClass} aria-invalid={error ? true : undefined} {...props} />
+      {props.type === "password" ? (
+        <PasswordInput id={id} className={inputClass} aria-invalid={error ? true : undefined} {...props} />
+      ) : (
+        <input id={id} className={inputClass} aria-invalid={error ? true : undefined} {...props} />
+      )}
       {error ? <p className="mt-1.5 text-xs text-destructive">{error}</p> : null}
+    </div>
+  );
+}
+
+/** A password box with an eye button that shows or hides what was typed. */
+export function PasswordInput({ className, dir, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
+  const { tr } = usePrefs();
+  const [shown, setShown] = useState(false);
+  const label = shown ? tr("إخفاء كلمة المرور", "Hide password") : tr("إظهار كلمة المرور", "Show password");
+  return (
+    <div dir={dir} className="relative">
+      <input {...props} type={shown ? "text" : "password"} className={cn(className, "pe-11")} />
+      <button
+        type="button"
+        onClick={() => setShown((value) => !value)}
+        aria-label={label}
+        aria-pressed={shown}
+        title={label}
+        className="absolute inset-y-0 end-0 grid w-11 place-items-center rounded-e-xl text-slate-400 transition hover:text-foreground"
+      >
+        {shown ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+      </button>
     </div>
   );
 }
