@@ -17,6 +17,9 @@ export type ClientRequest = {
   status: string;
   created_at: string | null;
   updated_at: string | null;
+  description?: string | null;
+  specs?: unknown;
+  design_prefs?: unknown;
 };
 
 export type ClientProject = {

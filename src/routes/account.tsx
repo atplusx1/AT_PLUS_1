@@ -18,7 +18,7 @@ import {
   Menu,
   Sparkles,
 } from "lucide-react";
-import { Children, useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Children, useCallback, useEffect, useState, type ReactNode } from "react";
 import { AssistantPanel } from "@/components/assistant";
 import { RequestDetailsView, RequestForm } from "@/components/request-form";
 import { useSession } from "@/lib/auth";
