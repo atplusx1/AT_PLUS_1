@@ -22,6 +22,7 @@ import {
 import { usePrefs } from "@/lib/preferences";
 import { statusLabel } from "@/lib/status";
 import { supabase } from "@/lib/supabase";
+import { PasswordInput } from "./ui-kit";
 
 export const card = "mx-auto max-w-[1500px] rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4 sm:p-6";
 export const input =
@@ -759,11 +760,11 @@ export function SettingsSection() {
         <form onSubmit={(e) => void submit(e)} className="mt-4 grid gap-4">
           <label className="grid gap-2 text-sm">
             {tr("كلمة المرور الجديدة", "New password")}
-            <input type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className={input} />
+            <PasswordInput required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className={input} />
           </label>
           <label className="grid gap-2 text-sm">
             {tr("تأكيد كلمة المرور", "Confirm password")}
-            <input type="password" required minLength={8} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={input} />
+            <PasswordInput required minLength={8} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={input} />
           </label>
           <FormStatus
             error={mismatch ? tr("كلمتا المرور غير متطابقتين.", "The passwords do not match.") : save.error}

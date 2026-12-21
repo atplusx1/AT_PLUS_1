@@ -1,0 +1,1 @@
+ALTER TABLE public.ai_settings ADD COLUMN IF NOT EXISTS disabled_actions jsonb NOT NULL DEFAULT '[]'::jsonb;

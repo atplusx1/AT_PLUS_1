@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mayAsk, resolveDailyLimit, usageOf } from "@/lib/ai-limits";
-import { collectChat } from "@/lib/ai-model.server";
+import { actionAllowed } from "@/lib/ai-actions";
+import { parseCompletion } from "@/lib/ai-model.server";
 import { resolveModel } from "@/lib/ai-models";
 import { classifyFailure, extractUsage, parseAction } from "@/lib/assistant";
 
@@ -46,30 +47,23 @@ describe("assistant replies", () => {
     expect(parseAction(null)).toBeNull();
   });
 
-  it("falls back to the default model when the saved one is not offered", () => {
-    expect(resolveModel("gemini-3.5-flash-lite")).toBe("google/gemini-3.8-flash");
-    expect(resolveModel("google/gemini-3.1-flash-lite")).toBe("google/gemini-3.1-flash-lite");
+  it("keeps the owner's Gemini model name and falls back for anything else", () => {
+    expect(resolveModel("gemini-3.5-flash-lite")).toBe("gemini-3.5-flash-lite");
+    expect(resolveModel("google/gemini-3.1-flash-lite")).toBe("gemini-3.1-flash-lite");
+    expect(resolveModel("gpt-x")).toBe("gemini-3.5-flash-lite");
   });
 
-  it("joins a streamed reply and a streamed tool call", async () => {
-    async function* stream(events: unknown[]) {
-      for (const event of events) yield event;
-    }
-    const textResult = await collectChat(
-      stream([
-        { choices: [{ delta: { content: "He" } }] },
-        { choices: [{ delta: { content: "llo" } }] },
-        { choices: [], usage: { prompt_tokens: 10, completion_tokens: 2 } },
-      ]),
-    );
-    expect(textResult).toEqual({ ok: true, text: "Hello", call: null, tokensIn: 10, tokensOut: 2 });
-    const toolResult = await collectChat(
-      stream([
-        { choices: [{ delta: { tool_calls: [{ index: 0, function: { name: "request_human_support", arguments: '{"rea' } }] } }] },
-        { choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: 'son":"x"}' } }] } }] },
-      ]),
-    );
-    expect(toolResult.ok && toolResult.call).toEqual({ name: "request_human_support", args: { reason: "x" } });
-    expect((await collectChat(stream([]))).ok).toBe(false);
+  it("reads Gemini's reply text and tool call", () => {
+    expect(parseCompletion({ choices: [{ message: { content: "Hello" } }], usage: { prompt_tokens: 10, completion_tokens: 2 } })).toEqual({ ok: true, text: "Hello", call: null, tokensIn: 10, tokensOut: 2 });
+    const tool = parseCompletion({ choices: [{ message: { tool_calls: [{ function: { name: "request_human_support", arguments: '{"reason":"x"}' } }] } }] });
+    expect(tool.ok && tool.call).toEqual({ name: "request_human_support", args: { reason: "x" } });
+    expect(parseCompletion({ choices: [] }).ok).toBe(false);
+  });
+
+  it("never lets a client chat run an admin action, or any action the owner switched off", () => {
+    expect(actionAllowed("create_request", false, [])).toBe(true);
+    expect(actionAllowed("update_project", false, [])).toBe(false);
+    expect(actionAllowed("update_project", true, [])).toBe(true);
+    expect(actionAllowed("support_message", false, ["support_message"])).toBe(false);
   });
 });

@@ -1,14 +1,8 @@
-// Gemini models the assistant may use through Lovable AI. The owner picks one in the admin panel.
-export const AI_MODELS = [
-  { id: "google/gemini-3.8-flash", ar: "Gemini 3.8 Flash — متوازن (مُوصى به)", en: "Gemini 3.8 Flash — balanced (recommended)" },
-  { id: "google/gemini-3.1-flash-lite", ar: "Gemini 3.1 Flash Lite — الأسرع والأقل تكلفة", en: "Gemini 3.1 Flash Lite — fastest, lowest cost" },
-  { id: "google/gemini-3.1-pro-preview", ar: "Gemini 3.1 Pro — الأقوى والأعلى تكلفة", en: "Gemini 3.1 Pro — strongest, highest cost" },
-] as const;
+// The assistant talks to Google Gemini directly with the owner's own key. The owner picks the model in the admin panel.
+export const DEFAULT_AI_MODEL = "gemini-3.5-flash-lite";
 
-export type AiModelId = (typeof AI_MODELS)[number]["id"];
-export const DEFAULT_AI_MODEL: AiModelId = "google/gemini-3.8-flash";
-
-/** A saved model name that is no longer offered falls back to the default instead of breaking the assistant. */
-export function resolveModel(saved: unknown): AiModelId {
-  return AI_MODELS.find((m) => m.id === saved)?.id ?? DEFAULT_AI_MODEL;
+/** The saved model name as Gemini expects it; anything that is not a Gemini model name falls back to the default. */
+export function resolveModel(saved: unknown): string {
+  const name = typeof saved === "string" ? saved.trim().replace(/^(google\/|models\/)/, "") : "";
+  return /^gemini-[a-z0-9.-]+$/i.test(name) ? name : DEFAULT_AI_MODEL;
 }

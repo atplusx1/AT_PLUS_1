@@ -269,6 +269,7 @@ export type Database = {
         Row: {
           daily_limit_admin: number
           daily_limit_client: number
+          disabled_actions: NonNullable<Json>
           disabled_message_ar: string
           disabled_message_en: string
           enabled: boolean
@@ -289,6 +290,7 @@ export type Database = {
         Insert: {
           daily_limit_admin?: number
           daily_limit_client?: number
+          disabled_actions?: NonNullable<Json>
           disabled_message_ar?: string
           disabled_message_en?: string
           enabled?: boolean
@@ -308,6 +310,7 @@ export type Database = {
         Update: {
           daily_limit_admin?: number
           daily_limit_client?: number
+          disabled_actions?: NonNullable<Json>
           disabled_message_ar?: string
           disabled_message_en?: string
           enabled?: boolean
