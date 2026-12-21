@@ -56,7 +56,25 @@ export function parseLimit(value: string): number | null {
 export async function saveAiSettings(adminId: string, fields: AiSettings) {
   const { error } = await db()
     .from("ai_settings")
-    .update({ ...fields, updated_by: adminId, updated_at: new Date().toISOString() })
+    .update({
+      enabled: fields.enabled,
+      model_name: fields.model_name,
+      temperature: fields.temperature,
+      max_output_tokens: fields.max_output_tokens,
+      system_prompt: fields.system_prompt,
+      persona: fields.persona,
+      welcome_message_ar: fields.welcome_message_ar,
+      welcome_message_en: fields.welcome_message_en,
+      disabled_message_ar: fields.disabled_message_ar,
+      disabled_message_en: fields.disabled_message_en,
+      quick_questions: fields.quick_questions,
+      daily_limit_client: fields.daily_limit_client,
+      daily_limit_admin: fields.daily_limit_admin,
+      max_history_messages: fields.max_history_messages,
+      disabled_actions: fields.disabled_actions,
+      updated_by: adminId,
+      updated_at: new Date().toISOString(),
+    })
     .eq("id", 1);
   check(error);
 }

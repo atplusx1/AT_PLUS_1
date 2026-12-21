@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
+import { isAdminAccount } from "@/lib/admin-data";
 import { AuthShell } from "@/components/auth-shell";
 import { btn, Field, Notice } from "@/components/ui-kit";
 import { authErrorMessage, NOT_CONFIGURED, useSession } from "@/lib/auth";
@@ -27,7 +28,10 @@ function Login() {
 
   useEffect(() => {
     if (pendingAccountUserId && session?.user.id === pendingAccountUserId) {
-      void navigate({ to: "/account" });
+      // Only chooses the landing page; the database decides what an account may read.
+      isAdminAccount(pendingAccountUserId)
+        .catch(() => false)
+        .then((admin) => void navigate({ to: admin ? "/admin" : "/account" }));
     }
   }, [navigate, pendingAccountUserId, session]);
 
