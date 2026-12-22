@@ -308,6 +308,22 @@ export function pendingPoints(
   );
 }
 
+const cairoDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" });
+export type DayPoints = { day: string; granted: number; used: number };
+/** Points granted and used on each of the last `days` days (Cairo dates, oldest first); days without activity are zero. */
+export function dailyPoints(transactions: Pick<PointsTx, "points" | "created_at">[], days: number, now: number): DayPoints[] {
+  const series: DayPoints[] = [];
+  for (let i = days - 1; i >= 0; i--) series.push({ day: cairoDay.format(now - i * 86_400_000), granted: 0, used: 0 });
+  const byDay = new Map(series.map((d) => [d.day, d]));
+  for (const tx of transactions) {
+    const bucket = byDay.get(cairoDay.format(Date.parse(tx.created_at)));
+    if (!bucket) continue;
+    if (tx.points > 0) bucket.granted += tx.points;
+    else bucket.used -= tx.points;
+  }
+  return series;
+}
+
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 /** Random codes without look-alike characters (no 0/O or 1/I), all different. */
 export function generateCodes(count: number, prefix: string, random: (max: number) => number): string[] {

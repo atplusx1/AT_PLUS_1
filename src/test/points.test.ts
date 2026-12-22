@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fromDraft } from "@/components/admin-points";
-import { codeProblem, discountPoints, generateCodes, inviteLink, offerIsLive, offerPrice, pendingPoints, pointsError } from "@/lib/points";
+import { dailyPoints, codeProblem, discountPoints, generateCodes, inviteLink, offerIsLive, offerPrice, pendingPoints, pointsError } from "@/lib/points";
 
 const NOW = Date.parse("2026-12-22T12:00:00Z");
 const offer = (over: Partial<Parameters<typeof offerIsLive>[0]> = {}) => ({
@@ -100,5 +100,26 @@ describe("points messages and forms", () => {
       { title: "  A ", points: "250", empty: "", features: "one\n\n two ", services: ["s1"], none: [], on: true, ends: "" },
     );
     expect(values).toEqual({ title: "A", points: 250, empty: null, features: ["one", "two"], services: ["s1"], none: null, on: true, ends: null });
+  });
+});
+
+describe("daily points chart", () => {
+  it("sums granted and used points per Cairo day and keeps empty days", () => {
+    const series = dailyPoints(
+      [
+        { points: 100, created_at: "2026-12-22T09:00:00Z" },
+        { points: -40, created_at: "2026-12-22T10:00:00Z" },
+        { points: 50, created_at: "2026-12-21T22:30:00Z" }, // 00:30 on the 22nd in Cairo
+        { points: 70, created_at: "2026-12-20T08:00:00Z" },
+        { points: 999, created_at: "2026-12-01T08:00:00Z" }, // outside the window
+      ],
+      3,
+      NOW,
+    );
+    expect(series).toEqual([
+      { day: "2026-12-20", granted: 70, used: 0 },
+      { day: "2026-12-21", granted: 0, used: 0 },
+      { day: "2026-12-22", granted: 150, used: 40 },
+    ]);
   });
 });

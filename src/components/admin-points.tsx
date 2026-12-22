@@ -1,4 +1,5 @@
 import { Copy, Download, Lock, Pencil, Plus, Trash2 } from "lucide-react";
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import type { ClientProfile } from "@/lib/portal-data";
 import { usePrefs, type L } from "@/lib/preferences";
@@ -10,6 +11,7 @@ import {
   deletePointsRow,
   EMPTY_WALLET,
   freezeWallet,
+  dailyPoints,
   generateCodes,
   insertPointsRows,
   loadAdminPoints,
@@ -308,6 +310,8 @@ export function AdminPoints({ clients }: { clients: ClientProfile[] }) {
 function OverviewTab({ data }: { data: Data }) {
   const { tr, pick } = usePrefs();
   const o = data.overview;
+  const [days, setDays] = useState<7 | 30 | 90>(30);
+  const series = dailyPoints(data.transactions, days, Date.now());
   const stats = [
     [tr("إجمالي النقاط الممنوحة", "Points granted"), o.granted],
     [tr("إجمالي النقاط المستخدمة", "Points used"), o.used],
@@ -352,6 +356,39 @@ function OverviewTab({ data }: { data: Data }) {
           </div>
         ))}
       </div>
+      <section className={glass}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-bold">{tr("النقاط الممنوحة مقابل المستخدمة", "Points granted vs used")}</h2>
+          <div className="flex gap-2" role="group" aria-label={tr("الفترة", "Period")}>
+            {([7, 30, 90] as const).map((d) => (
+              <button key={d} onClick={() => setDays(d)} aria-pressed={days === d}
+                className={`h-8 rounded-lg border px-3 text-xs ${days === d ? "border-[#00E5FF]/40 bg-[#00E5FF]/10 text-[#7df1ff]" : "border-white/10 text-slate-300"}`}>
+                {tr(`${d} يومًا`, `${d} days`)}
+              </button>
+            ))}
+          </div>
+        </div>
+        {series.some((d) => d.granted || d.used) ? (
+          <div className="mt-4 h-64" dir="ltr" data-testid="points-chart">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={series} margin={{ top: 4, right: 4, left: -12, bottom: 0 }}>
+                <CartesianGrid stroke="rgba(255,255,255,.06)" vertical={false} />
+                <XAxis dataKey="day" tickFormatter={(d: string) => d.slice(5)} tick={{ fill: "#94a3b8", fontSize: 11 }} tickLine={false} axisLine={false} minTickGap={16} />
+                <YAxis tick={{ fill: "#94a3b8", fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
+                <Tooltip cursor={{ fill: "rgba(255,255,255,.04)" }} contentStyle={{ background: "#0b1020", border: "1px solid rgba(255,255,255,.1)", borderRadius: 12, color: "#e2e8f0" }} />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                <Bar dataKey="granted" name={tr("ممنوحة", "Granted")} fill="#00E5FF" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="used" name={tr("مستخدمة", "Used")} fill="#8B5CF6" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        ) : (
+          <div className="mt-4"><Empty>{tr("لا توجد عمليات نقاط في هذه الفترة.", "No points activity in this period.")}</Empty></div>
+        )}
+        {data.transactions.length >= 1000 ? (
+          <p className="mt-2 text-xs text-slate-500">{tr("الرسم يعتمد على آخر 1000 عملية.", "The chart covers the latest 1,000 transactions.")}</p>
+        ) : null}
+      </section>
       <div className="grid gap-5 xl:grid-cols-2">
         <section className={glass}>
           <h2 className="mb-4 text-lg font-bold">{tr("أكثر الخدمات استخدامًا بالنقاط", "Most redeemed services")}</h2>
