@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mayAsk, resolveDailyLimit, usageOf } from "@/lib/ai-limits";
-import { actionAllowed } from "@/lib/ai-actions";
+import { actionAllowed, actionForTool, contentValues } from "@/lib/ai-actions";
 import { parseCompletion } from "@/lib/ai-model.server";
 import { resolveModel } from "@/lib/ai-models";
 import { classifyFailure, extractUsage, parseAction } from "@/lib/assistant";
@@ -65,5 +65,42 @@ describe("assistant replies", () => {
     expect(actionAllowed("update_project", false, [])).toBe(false);
     expect(actionAllowed("update_project", true, [])).toBe(true);
     expect(actionAllowed("support_message", false, ["support_message"])).toBe(false);
+  });
+});
+
+describe("site content the assistant may change", () => {
+  it("lets only an admin chat add or edit site content", () => {
+    expect(actionAllowed("add_content", true, [])).toBe(true);
+    expect(actionAllowed("add_content", false, [])).toBe(false);
+    expect(actionAllowed("update_content", false, [])).toBe(false);
+    expect(actionAllowed("update_content", true, ["update_content"])).toBe(false);
+  });
+
+  it("accepts a new FAQ and a new package with their own fields", () => {
+    expect(contentValues({ section: "faq", question_ar: " كم المدة؟ ", answer_ar: "أسبوعان" }, "add")).toEqual({
+      ok: true,
+      section: "faq",
+      values: { question_ar: "كم المدة؟", answer_ar: "أسبوعان" },
+    });
+    const pack = contentValues({ section: "package", name: "Pro", price: 5000, delivery_days: 10.4, features: ["SEO", " "] }, "add");
+    expect(pack.ok && pack.values).toEqual({ name: "Pro", price: 5000, delivery_days: 10, features: ["SEO"] });
+  });
+
+  it("refuses a new item without its required fields and an edit that changes nothing", () => {
+    expect(contentValues({ section: "faq", question_ar: "س" }, "add")).toMatchObject({ ok: false, problem: "missing" });
+    expect(contentValues({ section: "package", current_name: "Pro" }, "update")).toMatchObject({ ok: false, problem: "empty" });
+  });
+
+  it("drops anything sensitive or outside the four content sections", () => {
+    expect(contentValues({ section: "user_roles", role: "admin" }, "add")).toMatchObject({ ok: false, problem: "section" });
+    const edit = contentValues({ section: "package", price: 900, id: "x", role: "admin", client_id: "y", price_usd: 1 }, "update");
+    expect(edit.ok && edit.values).toEqual({ price: 900 });
+    expect(contentValues({ section: "portfolio", title: "x", live_url: "javascript:alert(1)" }, "add")).toMatchObject({ ok: false, problem: "url" });
+  });
+
+  it("offers no tool for deleting or for accounts, roles, payments or settings", () => {
+    for (const tool of ["delete_content", "propose_role_change", "propose_payment", "propose_settings_update"]) {
+      expect(actionForTool(tool)).toBeNull();
+    }
   });
 });

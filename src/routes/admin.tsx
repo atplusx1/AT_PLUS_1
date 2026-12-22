@@ -5,6 +5,7 @@ import {
   ChevronDown,
   CircleDollarSign,
   ClipboardList,
+  Coins,
   Globe,
   Headset,
   Home,
@@ -22,6 +23,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AdminAi } from "@/components/admin-ai";
 import { AdminContent } from "@/components/admin-content";
+import { AdminPoints } from "@/components/admin-points";
 import { AdminDashboardHome } from "@/components/admin-dashboard";
 import {
   AdminClients,
@@ -53,6 +55,7 @@ const adminNav = [
   ["projects", "إدارة المشروعات", "Projects", Layers],
   ["clients", "إدارة العملاء", "Clients", Users],
   ["content", "الخدمات والباقات ومعرض الأعمال", "Services, packages & portfolio", Package],
+  ["points", "إدارة AT_POINT", "AT_POINT Management", Coins],
   ["finance", "المدفوعات والفواتير", "Payments & invoices", CircleDollarSign],
   ["messages", "المحادثات", "Messages", MessageCircle],
   ["support", "الدعم الفني", "Support", Headset],
@@ -306,6 +309,7 @@ function AdminDashboard() {
           {active === "clients" ? <AdminClients {...props} /> : null}
           {active === "inbox" ? <AdminInbox {...props} /> : null}
           {active === "content" ? <AdminContent /> : null}
+          {active === "points" ? <AdminPoints clients={dashboard.clients} /> : null}
           {active === "ai" ? <AdminAi data={dashboard} adminId={session.user.id} token={session.access_token} usage={usage} reloadUsage={reloadUsage} /> : null}
         </div>
 

@@ -52,7 +52,7 @@ import {
   type ConversationSummary,
   type Rating,
 } from "@/lib/assistant";
-import { ACTIONS } from "@/lib/ai-actions";
+import { ACTIONS, CONTENT_SECTIONS, isContentSection } from "@/lib/ai-actions";
 import { authErrorMessage, NOT_CONFIGURED, useSession } from "@/lib/auth";
 import { usePrefs } from "@/lib/preferences";
 import { statusLabel } from "@/lib/status";
@@ -439,7 +439,11 @@ function ActionCard({ message }: { message: ChatMessage }) {
     message_client: tr("أُرسلت الرسالة إلى العميل.", "The message was sent to the client."),
     notify_client: tr("أُرسل الإشعار إلى العميل.", "The notification was sent to the client."),
     add_knowledge: tr("أُضيفت المعلومة إلى قاعدة المعرفة.", "The entry was added to the knowledge base."),
+    add_content: tr("أُضيف العنصر إلى الموقع.", "The item was added to the site."),
+    update_content: tr("تم تعديل العنصر في الموقع.", "The item on the site was updated."),
   };
+  const section = isContentSection(args["section"]) ? CONTENT_SECTIONS[args["section"]] : null;
+  const isContent = action.type === "add_content" || action.type === "update_content";
   const long = (value: unknown) =>
     typeof value === "string" && value.trim() ? <p className="my-1 whitespace-pre-wrap text-slate-300 [overflow-wrap:anywhere]">{value}</p> : null;
   return (
@@ -448,6 +452,18 @@ function ActionCard({ message }: { message: ChatMessage }) {
         <ClipboardCheck className="size-4" />
         {pick(ACTIONS[action.type].label)}
       </div>
+      {isContent ? (
+        <>
+          <CardLine label={tr("القسم", "Section")} value={section ? pick(section.label) : ""} />
+          <CardLine label={tr("العنصر الحالي", "Current item")} value={args["current_name"]} />
+          {section?.fields.map((field) => {
+            const value = args[field.key];
+            const shown = typeof value === "boolean" ? (value ? tr("نعم", "Yes") : tr("لا", "No")) : Array.isArray(value) ? listOf(value).join("، ") : value;
+            return <CardLine key={field.key} label={pick(field.label)} value={shown} />;
+          })}
+        </>
+      ) : (
+        <>
       <CardLine label={tr("رقم الطلب", "Request")} value={args["request_number"]} />
       <CardLine label={tr("رقم المشروع", "Project")} value={args["project_number"]} />
       <CardLine label={tr("رقم العميل", "Client number")} value={args["customer_number"]} />
@@ -470,6 +486,8 @@ function ActionCard({ message }: { message: ChatMessage }) {
       <CardLine label={tr("التصميم", "Design")} value={args["design"]} />
       <CardLine label={tr("الموعد", "Deadline")} value={args["deadline"]} />
       <CardLine label={tr("الميزانية", "Budget")} value={budget} />
+        </>
+      )}
       {action.status === "done" ? (
         <p role="status" className="mt-2 flex items-center gap-1.5 font-bold text-emerald-300">
           <Check className="size-4 shrink-0" />
@@ -1038,7 +1056,7 @@ export function AssistantPanel({ variant, onClose }: { variant: "widget" | "page
               {disabled
                 ? tr(chat.config?.disabled.ar ?? "", chat.config?.disabled.en ?? "")
                 : adminMode
-                  ? tr("ألخّص لك الطلبات والمشروعات والعملاء، وأجهّز لك تحديث الطلبات والمشروعات ومراسلة العملاء، وكل إجراء ينتظر تأكيدك.", "I summarise requests, projects and clients, and prepare request and project updates and client messages. Every action waits for your confirmation.")
+                  ? tr("ألخّص لك الطلبات والمشروعات والعملاء، وأجهّز لك تحديث الطلبات والمشروعات ومراسلة العملاء وإضافة أو تعديل الأسئلة الشائعة والباقات والخدمات ومعرض الأعمال، وكل إجراء ينتظر تأكيدك.", "I summarise requests, projects and clients, and prepare request and project updates, client messages, and new or edited FAQs, packages, services and portfolio items. Every action waits for your confirmation.")
                   : (chat.config && tr(chat.config.welcome.ar, chat.config.welcome.en)) ||
                     tr(
                       "أساعدك في معرفة خدماتنا، تجهيز طلب موقعك، متابعة مشروعاتك، والدعم الفني.",

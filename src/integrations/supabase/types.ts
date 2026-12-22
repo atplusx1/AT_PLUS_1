@@ -408,6 +408,707 @@ export type Database = {
         }
         Relationships: []
       }
+      at_point_code_uses: {
+        Row: {
+          code: string
+          code_id: string | null
+          created_at: string
+          discount_points: number
+          id: string
+          points_granted: number
+          redemption_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          code_id?: string | null
+          created_at?: string
+          discount_points?: number
+          id?: string
+          points_granted?: number
+          redemption_id?: string | null
+          user_id: string
+        }
+        Update: {
+          code?: string
+          code_id?: string | null
+          created_at?: string
+          discount_points?: number
+          id?: string
+          points_granted?: number
+          redemption_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "at_point_code_uses_code_id_fkey"
+            columns: ["code_id"]
+            isOneToOne: false
+            referencedRelation: "at_point_codes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "at_point_code_uses_redemption_id_fkey"
+            columns: ["redemption_id"]
+            isOneToOne: false
+            referencedRelation: "at_point_redemptions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "at_point_code_uses_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      at_point_codes: {
+        Row: {
+          batch: string | null
+          code: string
+          created_at: string
+          discount_type: string | null
+          discount_value: number | null
+          ends_at: string | null
+          id: string
+          is_active: boolean
+          kind: string
+          max_uses: number | null
+          max_uses_per_user: number
+          min_order_points: number | null
+          note: string | null
+          package_id: string | null
+          points: number | null
+          service_ids: string[] | null
+          stackable: boolean
+          starts_at: string | null
+          user_id: string | null
+          uses_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          batch?: string | null
+          code: string
+          created_at?: string
+          discount_type?: string | null
+          discount_value?: number | null
+          ends_at?: string | null
+          id?: string
+          is_active?: boolean
+          kind: string
+          max_uses?: number | null
+          max_uses_per_user?: number
+          min_order_points?: number | null
+          note?: string | null
+          package_id?: string | null
+          points?: number | null
+          service_ids?: string[] | null
+          stackable?: boolean
+          starts_at?: string | null
+          user_id?: string | null
+          uses_count?: number
+        }
+        Update: {
+          batch?: string | null
+          code?: string
+          created_at?: string
+          discount_type?: string | null
+          discount_value?: number | null
+          ends_at?: string | null
+          id?: string
+          is_active?: boolean
+          kind?: string
+          max_uses?: number | null
+          max_uses_per_user?: number
+          min_order_points?: number | null
+          note?: string | null
+          package_id?: string | null
+          points?: number | null
+          service_ids?: string[] | null
+          stackable?: boolean
+          starts_at?: string | null
+          user_id?: string | null
+          uses_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "at_point_codes_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "at_point_packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "at_point_codes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      at_point_earn_rules: {
+        Row: {
+          is_enabled: boolean
+          key: string
+          points: number
+        }
+        ComputedFields: never
+        Insert: {
+          is_enabled?: boolean
+          key: string
+          points?: number
+        }
+        Update: {
+          is_enabled?: boolean
+          key?: string
+          points?: number
+        }
+        Relationships: []
+      }
+      at_point_offers: {
+        Row: {
+          created_at: string
+          description_ar: string | null
+          description_en: string | null
+          discount_type: string
+          discount_value: number
+          ends_at: string | null
+          id: string
+          image_url: string | null
+          is_active: boolean
+          max_uses: number | null
+          service_ids: string[] | null
+          stackable: boolean
+          starts_at: string | null
+          title_ar: string
+          title_en: string | null
+          uses_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description_ar?: string | null
+          description_en?: string | null
+          discount_type: string
+          discount_value: number
+          ends_at?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          max_uses?: number | null
+          service_ids?: string[] | null
+          stackable?: boolean
+          starts_at?: string | null
+          title_ar: string
+          title_en?: string | null
+          uses_count?: number
+        }
+        Update: {
+          created_at?: string
+          description_ar?: string | null
+          description_en?: string | null
+          discount_type?: string
+          discount_value?: number
+          ends_at?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          max_uses?: number | null
+          service_ids?: string[] | null
+          stackable?: boolean
+          starts_at?: string | null
+          title_ar?: string
+          title_en?: string | null
+          uses_count?: number
+        }
+        Relationships: []
+      }
+      at_point_package_orders: {
+        Row: {
+          admin_note: string | null
+          created_at: string
+          currency: string | null
+          handled_at: string | null
+          handled_by: string | null
+          id: string
+          order_number: number
+          package_id: string | null
+          package_name: string
+          payment_note: string | null
+          points: number
+          price: number | null
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_note?: string | null
+          created_at?: string
+          currency?: string | null
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          order_number?: never
+          package_id?: string | null
+          package_name: string
+          payment_note?: string | null
+          points: number
+          price?: number | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          admin_note?: string | null
+          created_at?: string
+          currency?: string | null
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          order_number?: never
+          package_id?: string | null
+          package_name?: string
+          payment_note?: string | null
+          points?: number
+          price?: number | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "at_point_package_orders_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "at_point_packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "at_point_package_orders_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      at_point_packages: {
+        Row: {
+          bonus_points: number
+          color: string | null
+          created_at: string
+          currency: string
+          features: NonNullable<Json>
+          id: string
+          is_active: boolean
+          max_per_user: number | null
+          name_ar: string
+          name_en: string | null
+          points: number
+          price: number | null
+          sort_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          bonus_points?: number
+          color?: string | null
+          created_at?: string
+          currency?: string
+          features?: NonNullable<Json>
+          id?: string
+          is_active?: boolean
+          max_per_user?: number | null
+          name_ar: string
+          name_en?: string | null
+          points: number
+          price?: number | null
+          sort_order?: number
+        }
+        Update: {
+          bonus_points?: number
+          color?: string | null
+          created_at?: string
+          currency?: string
+          features?: NonNullable<Json>
+          id?: string
+          is_active?: boolean
+          max_per_user?: number | null
+          name_ar?: string
+          name_en?: string | null
+          points?: number
+          price?: number | null
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      at_point_redemptions: {
+        Row: {
+          admin_note: string | null
+          base_points: number
+          code_id: string | null
+          created_at: string
+          delivery_url: string | null
+          details: string | null
+          discount_points: number
+          handled_at: string | null
+          handled_by: string | null
+          id: string
+          offer_id: string | null
+          order_number: number
+          points: number
+          request_key: string
+          service_id: string | null
+          service_title: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_note?: string | null
+          base_points: number
+          code_id?: string | null
+          created_at?: string
+          delivery_url?: string | null
+          details?: string | null
+          discount_points?: number
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          offer_id?: string | null
+          order_number?: never
+          points: number
+          request_key: string
+          service_id?: string | null
+          service_title: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          admin_note?: string | null
+          base_points?: number
+          code_id?: string | null
+          created_at?: string
+          delivery_url?: string | null
+          details?: string | null
+          discount_points?: number
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          offer_id?: string | null
+          order_number?: never
+          points?: number
+          request_key?: string
+          service_id?: string | null
+          service_title?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "at_point_redemptions_code_id_fkey"
+            columns: ["code_id"]
+            isOneToOne: false
+            referencedRelation: "at_point_codes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "at_point_redemptions_offer_id_fkey"
+            columns: ["offer_id"]
+            isOneToOne: false
+            referencedRelation: "at_point_offers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "at_point_redemptions_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "at_point_services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "at_point_redemptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      at_point_services: {
+        Row: {
+          category: string
+          created_at: string
+          description_ar: string | null
+          description_en: string | null
+          id: string
+          image_url: string | null
+          is_active: boolean
+          points_price: number
+          preview_url: string | null
+          sort_order: number
+          title_ar: string
+          title_en: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          created_at?: string
+          description_ar?: string | null
+          description_en?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          points_price: number
+          preview_url?: string | null
+          sort_order?: number
+          title_ar: string
+          title_en?: string | null
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          description_ar?: string | null
+          description_en?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          points_price?: number
+          preview_url?: string | null
+          sort_order?: number
+          title_ar?: string
+          title_en?: string | null
+        }
+        Relationships: []
+      }
+      at_point_settings: {
+        Row: {
+          id: number
+          is_enabled: boolean
+          max_balance: number | null
+          name_ar: string
+          name_en: string
+          new_customer_days: number
+          policy_ar: string | null
+          policy_en: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: number
+          is_enabled?: boolean
+          max_balance?: number | null
+          name_ar?: string
+          name_en?: string
+          new_customer_days?: number
+          policy_ar?: string | null
+          policy_en?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: number
+          is_enabled?: boolean
+          max_balance?: number | null
+          name_ar?: string
+          name_en?: string
+          new_customer_days?: number
+          policy_ar?: string | null
+          policy_en?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      at_point_task_submissions: {
+        Row: {
+          admin_note: string | null
+          created_at: string
+          id: string
+          proof: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          task_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_note?: string | null
+          created_at?: string
+          id?: string
+          proof: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          task_id: string
+          user_id: string
+        }
+        Update: {
+          admin_note?: string | null
+          created_at?: string
+          id?: string
+          proof?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          task_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "at_point_task_submissions_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "at_point_tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "at_point_task_submissions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      at_point_tasks: {
+        Row: {
+          created_at: string
+          id: string
+          instructions_ar: string | null
+          instructions_en: string | null
+          is_active: boolean
+          platform: string | null
+          points: number
+          sort_order: number
+          title_ar: string
+          title_en: string | null
+          url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          instructions_ar?: string | null
+          instructions_en?: string | null
+          is_active?: boolean
+          platform?: string | null
+          points: number
+          sort_order?: number
+          title_ar: string
+          title_en?: string | null
+          url?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          instructions_ar?: string | null
+          instructions_en?: string | null
+          is_active?: boolean
+          platform?: string | null
+          points?: number
+          sort_order?: number
+          title_ar?: string
+          title_en?: string | null
+          url?: string | null
+        }
+        Relationships: []
+      }
+      at_point_transactions: {
+        Row: {
+          admin_id: string | null
+          balance_after: number
+          created_at: string
+          dedupe_key: string | null
+          id: string
+          points: number
+          reason: string | null
+          source: string
+          source_id: string | null
+          tx_number: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_id?: string | null
+          balance_after: number
+          created_at?: string
+          dedupe_key?: string | null
+          id?: string
+          points: number
+          reason?: string | null
+          source: string
+          source_id?: string | null
+          tx_number?: never
+          user_id: string
+        }
+        Update: {
+          admin_id?: string | null
+          balance_after?: number
+          created_at?: string
+          dedupe_key?: string | null
+          id?: string
+          points?: number
+          reason?: string | null
+          source?: string
+          source_id?: string | null
+          tx_number?: never
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "at_point_transactions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      at_point_wallets: {
+        Row: {
+          balance: number
+          earned_total: number
+          frozen_reason: string | null
+          is_frozen: boolean
+          referred_by: string | null
+          spent_total: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          balance?: number
+          earned_total?: number
+          frozen_reason?: string | null
+          is_frozen?: boolean
+          referred_by?: string | null
+          spent_total?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          balance?: number
+          earned_total?: number
+          frozen_reason?: string | null
+          is_frozen?: boolean
+          referred_by?: string | null
+          spent_total?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "at_point_wallets_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       contact_messages: {
         Row: {
           created_at: string | null
@@ -1192,6 +1893,112 @@ export type Database = {
       }
       ai_client_config: { Args: Record<PropertyKey, never>; Returns: Json }
       ai_public_config: { Args: Record<PropertyKey, never>; Returns: Json }
+      at_point_admin_adjust: {
+        Args: { p_points: number; p_reason: string; p_user: string }
+        Returns: number
+      }
+      at_point_admin_freeze: {
+        Args: { p_frozen: boolean; p_reason: string; p_user: string }
+        Returns: undefined
+      }
+      at_point_admin_overview: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      at_point_admin_review_package_order: {
+        Args: { p_approve: boolean; p_id: string; p_note: string }
+        Returns: undefined
+      }
+      at_point_admin_review_task: {
+        Args: { p_approve: boolean; p_id: string; p_note: string }
+        Returns: undefined
+      }
+      at_point_admin_set_redemption: {
+        Args: {
+          p_delivery_url: string
+          p_id: string
+          p_note: string
+          p_status: string
+        }
+        Returns: undefined
+      }
+      at_point_apply: {
+        Args: {
+          p_admin: string
+          p_dedupe: string
+          p_points: number
+          p_reason: string
+          p_source: string
+          p_source_id: string
+          p_user: string
+        }
+        Returns: number
+      }
+      at_point_check_code: {
+        Args: {
+          c: Omit<
+            Database["public"]["Tables"]["at_point_codes"]["Row"],
+            Database["public"]["Tables"]["at_point_codes"]["ComputedFields"]
+          >
+          p_user: string
+        }
+        Returns: undefined
+      }
+      at_point_claim_daily: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      at_point_claim_profile: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      at_point_claim_referral: {
+        Args: { p_customer_number: number }
+        Returns: number
+      }
+      at_point_notify: {
+        Args: { p_body: string; p_title: string; p_user: string }
+        Returns: undefined
+      }
+      at_point_order_package: {
+        Args: { p_note: string; p_package: string }
+        Returns: string
+      }
+      at_point_price: {
+        Args: { p_code: string; p_service: string; p_user: string }
+        Returns: Record<string, unknown>
+      }
+      at_point_quote: {
+        Args: { p_code: string; p_service: string }
+        Returns: Json
+      }
+      at_point_redeem: {
+        Args: {
+          p_code: string
+          p_details: string
+          p_request_key: string
+          p_service: string
+        }
+        Returns: Json
+      }
+      at_point_redeem_code: { Args: { p_code: string }; Returns: Json }
+      at_point_require_user: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      at_point_reward: {
+        Args: {
+          p_dedupe: string
+          p_rule: string
+          p_source_id: string
+          p_user: string
+        }
+        Returns: number
+      }
+      at_point_submit_task: {
+        Args: { p_proof: string; p_task: string }
+        Returns: string
+      }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       public_site_stats: { Args: Record<PropertyKey, never>; Returns: Json }
     }

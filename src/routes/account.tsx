@@ -17,9 +17,12 @@ import {
   LogOut,
   Menu,
   Sparkles,
+  Coins,
 } from "lucide-react";
 import { Children, useCallback, useEffect, useState, type ReactNode } from "react";
 import { AssistantPanel } from "@/components/assistant";
+import { PointsSection } from "@/components/points-portal";
+import { claimRememberedInvite } from "@/lib/points";
 import { RequestDetailsView, RequestForm } from "@/components/request-form";
 import { useSession } from "@/lib/auth";
 import { usePrefs } from "@/lib/preferences";
@@ -58,6 +61,7 @@ const clientNav = [
   ["assistant", "المساعد الذكي", "AT Assistant", Sparkles],
   ["messages", "المحادثات", "Messages", MessageCircle],
   ["notifications", "الإشعارات", "Notifications", Bell],
+  ["points", "AT_POINT", "AT_POINT", Coins],
   ["billing", "الفواتير والمدفوعات", "Billing", WalletCards],
   ["documents", "العقود والمستندات", "Documents", FileText],
   ["files", "ملفاتي وتسليماتي", "Files", Download],
@@ -116,6 +120,12 @@ function AccountDashboard() {
       return undefined;
     }
   }, [projectIdsKey, refresh, requestIdsKey, session]);
+
+  // An invite link opened before signing up is recorded once, on the first visit to the account.
+  const sessionUserId = session?.user.id;
+  useEffect(() => {
+    if (sessionUserId) void claimRememberedInvite();
+  }, [sessionUserId]);
 
   const signOut = async () => {
     await supabase?.auth.signOut();
@@ -554,6 +564,7 @@ function PortalContent({
     return <SupportSection data={data} userId={userId} error={visibleError} onChanged={refresh} setActive={setActive} />;
   }
   if (active === "assistant") return <AssistantPanel variant="page" />;
+  if (active === "points") return <PointsSection userId={userId} setActive={setActive} />;
   if (active === "referral") return <ReferralSection />;
   if (active === "settings") return <SettingsSection />;
   return null;

@@ -6,6 +6,7 @@ import { btn, Field, Notice } from "@/components/ui-kit";
 import { authErrorMessage, NOT_CONFIGURED, useSession } from "@/lib/auth";
 import { usePrefs, type L } from "@/lib/preferences";
 import { seo } from "@/lib/seo";
+import { rememberInvite } from "@/lib/points";
 import { supabase } from "@/lib/supabase";
 
 export const Route = createFileRoute("/signup")({
@@ -27,6 +28,8 @@ function Signup() {
   const [alreadyRegistered, setAlreadyRegistered] = useState(false);
   const [resent, setResent] = useState(false);
   const [pendingAccountUserId, setPendingAccountUserId] = useState<string | null>(null);
+
+  useEffect(() => rememberInvite(window.location.search), []);
 
   useEffect(() => {
     if (pendingAccountUserId && session?.user.id === pendingAccountUserId) {

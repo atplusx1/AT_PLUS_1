@@ -1,7 +1,7 @@
 // The tools Gemini may propose and the code that carries a confirmed action out.
 // Writes use the caller's own token, so the database rules decide what that person may change.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ACTIONS, ACTION_TYPES, actionAllowed, type ActionType } from "./ai-actions";
+import { ACTIONS, ACTION_TYPES, CONTENT_SECTIONS, CONTENT_SECTION_KEYS, actionAllowed, contentValues, type ActionType, type ContentKind } from "./ai-actions";
 import type { ModelTool } from "./ai-model.server";
 import { PROJECT_STATUSES, REQUEST_STATUSES } from "./status";
 
@@ -17,6 +17,23 @@ const text = { type: "string" } as const;
 const SITE_TYPES = ["website", "ecommerce", "landing_page", "ui_ux", "web_app", "maintenance"];
 // "converted" creates a project and stays a manual step in the admin panel.
 const SETTABLE_REQUEST_STATUSES = REQUEST_STATUSES.filter((s) => s !== "converted");
+
+const KIND_SCHEMA: Record<ContentKind, Row> = {
+  text,
+  long: text,
+  url: { type: "string", description: "Full link starting with https://" },
+  number: { type: "number" },
+  int: { type: "number" },
+  bool: { type: "boolean" },
+  list: { type: "array", items: text },
+};
+// One flat list of every content field; the server keeps only the ones that belong to the chosen section.
+const CONTENT_PROPERTIES: Row = { section: { type: "string", enum: CONTENT_SECTION_KEYS } };
+for (const key of CONTENT_SECTION_KEYS) {
+  for (const field of CONTENT_SECTIONS[key].fields) CONTENT_PROPERTIES[field.key] = KIND_SCHEMA[field.kind];
+}
+const CONTENT_FIELDS_HELP =
+  "Sections and their fields: faq (question_ar, answer_ar, question_en, answer_en, sort_order); package (name, price, delivery_days, revision_rounds, features, is_published); service (title_ar, title_en, summary_ar, summary_en, base_price, estimated_days, sort_order, is_published); portfolio (title, category, summary, image_url, live_url, is_published). Use only the fields of the chosen section and never invent prices or facts the admin did not give.";
 
 const SCHEMAS: Record<ActionType, { description: string; properties: Row; required: string[] }> = {
   create_request: {
@@ -83,6 +100,16 @@ const SCHEMAS: Record<ActionType, { description: string; properties: Row; requir
     description: "Prepare a new knowledge-base entry the assistant will use when answering clients.",
     properties: { title: text, content: text, category: text },
     required: ["title", "content"],
+  },
+  add_content: {
+    description: `Prepare a new item for the public site: a FAQ, a package, a service or a portfolio item. ${CONTENT_FIELDS_HELP} A FAQ needs question_ar and answer_ar (add the English pair when you can), a package needs name, a service needs title_ar and title_en, a portfolio item needs title.`,
+    properties: CONTENT_PROPERTIES,
+    required: ["section"],
+  },
+  update_content: {
+    description: `Prepare an edit to an existing site item. current_name is the item's exact current Arabic question (faq), package name, Arabic service name or portfolio title, copied from the data. Include only the fields that change. ${CONTENT_FIELDS_HELP} Items cannot be deleted; to hide one set is_published to false.`,
+    properties: { ...CONTENT_PROPERTIES, current_name: { type: "string", description: "Exact current name of the item to edit" } },
+    required: ["section", "current_name"],
   },
 };
 
@@ -278,6 +305,34 @@ export async function runAction(type: ActionType, args: Row, ctx: Ctx): Promise<
       if (!title || !content) return fail(t(lang, "العنوان أو المحتوى ناقص.", "The title or the content is missing."));
       const created = await one(db.from("ai_knowledge").insert({ title, content, category: str(args["category"], 60) || null }).select("id").single());
       return { ok: true, result: { entity_type: "ai_knowledge", entity_id: created?.["id"] } };
+    }
+    case "add_content":
+    case "update_content": {
+      const checked = contentValues(args, type === "add_content" ? "add" : "update");
+      if (!checked.ok) {
+        const field = checked.field ? t(lang, checked.field.ar, checked.field.en) : "";
+        const messages = {
+          section: t(lang, "قسم المحتوى غير معروف.", "That content section is not known."),
+          missing: t(lang, `حقل مطلوب ناقص: ${field}.`, `A required field is missing: ${field}.`),
+          empty: t(lang, "لا يوجد تغيير لتنفيذه.", "There is nothing to change."),
+          url: t(lang, `الرابط غير صحيح: ${field}. يجب أن يبدأ بـ https://`, `That link is not valid: ${field}. It must start with https://`),
+        };
+        return fail(messages[checked.problem]);
+      }
+      const { table, titleKey } = CONTENT_SECTIONS[checked.section];
+      // Written with the admin's own token: the database rules refuse anyone who is not an admin.
+      if (type === "add_content") {
+        const created = await one(db.from(table).insert(checked.values).select("id").single());
+        return { ok: true, result: { entity_type: table, entity_id: created?.["id"] } };
+      }
+      const wanted = str(args["current_name"], 300).toLowerCase();
+      const { data: existing, error } = await db.from(table).select(`id,${titleKey}`).limit(500);
+      if (error) throw new Error(error.message);
+      const matches = ((existing as Row[] | null) ?? []).filter((row) => str(row[titleKey], 300).toLowerCase() === wanted);
+      if (!wanted || !matches.length) return fail(t(lang, "لم أجد عنصرًا بهذا الاسم في هذا القسم.", "No item with that name was found in this section."));
+      if (matches.length > 1) return fail(t(lang, "يوجد أكثر من عنصر بهذا الاسم. عدّله من «محتوى الموقع».", "More than one item has that name. Edit it under “Site content”."));
+      await write(db.from(table).update(checked.values).eq("id", matches[0]?.["id"]));
+      return { ok: true, result: { entity_type: table, entity_id: matches[0]?.["id"] } };
     }
   }
 }
