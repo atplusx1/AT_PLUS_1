@@ -29,7 +29,7 @@ import {
 } from "@/lib/status";
 import { AdminBadge, ChatBubble, ChatComposer, ChatScroll } from "./chat";
 import { area, card, FormStatus, input, primary, useSave } from "./portal-sections";
-import { RequestDetailsView, UploadLimitsCard } from "./request-form";
+import { RequestDetailsView, RequestEditor, UploadLimitsCard } from "./request-form";
 
 export type AdminSectionProps = { data: AdminData; adminId: string; refresh: () => void };
 
@@ -236,6 +236,7 @@ function RequestCard({ request, data, refresh }: { request: AdminRequest; data: 
         </p>
       ) : null}
       <RequestDetailsView specs={request.specs} designPrefs={request.design_prefs} />
+      <RequestEditor request={request} onSaved={refresh} />
       <form onSubmit={submit} className="mt-4 grid gap-3 sm:grid-cols-3">
         <StatusSelect label={tr("الحالة", "Status")} value={status} options={REQUEST_STATUSES} onChange={setStatus} />
         <label className="grid gap-2 text-sm">

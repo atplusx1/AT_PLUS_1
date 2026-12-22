@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkUpload, DEFAULT_UPLOAD_LIMITS, parseUploadLimits, readRequestDetails, requestColumns, EMPTY_REQUEST_FORM } from "@/lib/request-form";
+import { requestToForm, checkUpload, DEFAULT_UPLOAD_LIMITS, parseUploadLimits, readRequestDetails, requestColumns, EMPTY_REQUEST_FORM } from "@/lib/request-form";
 
 const MB = 1024 * 1024;
 
@@ -39,5 +39,28 @@ describe("request answers", () => {
   it("reads requests the assistant created", () => {
     const details = readRequestDetails({ pages: ["Home"], features: ["Booking"], deadline: null }, { style: null, references: ["https://a.com"] });
     expect(details).toMatchObject({ pages: ["Home"], features: ["Booking"], deadline: "", references: ["https://a.com"], attachments: [] });
+  });
+});
+
+describe("admin edit of a saved request", () => {
+  it("keeps answers the form does not show and applies the edited ones", () => {
+    const saved = {
+      title: "Clinic",
+      site_type: "website",
+      description: "old",
+      budget_min: null,
+      budget_max: 500,
+      specs: { pages: ["Home", "About"], has_domain: "no", source: "ai_assistant" },
+      design_prefs: { style: "blue", references: ["https://a.com"], mood: "calm" },
+    };
+    const form = requestToForm(saved);
+    expect(form).toMatchObject({ title: "Clinic", hasDomain: "no", budgetMax: 500, style: "blue", references: "https://a.com" });
+    const next = requestColumns({ ...form, hasDomain: "yes", domainName: "clinic.com", description: "new" }, [], {
+      specs: saved.specs,
+      designPrefs: saved.design_prefs,
+    });
+    expect(next.description).toBe("new");
+    expect(next.specs).toMatchObject({ pages: ["Home", "About"], source: "ai_assistant", has_domain: "yes", domain_name: "clinic.com", attachments: [] });
+    expect(next.design_prefs).toMatchObject({ mood: "calm", style: "blue" });
   });
 });

@@ -1,4 +1,4 @@
-import { FileText, ImageIcon, Paperclip, Trash2, UploadCloud } from "lucide-react";
+import { FileText, ImageIcon, Paperclip, Pencil, Trash2, UploadCloud } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { usePrefs } from "@/lib/preferences";
 import {
@@ -14,11 +14,13 @@ import {
   PAGE_COUNTS,
   READY_ASSETS,
   readRequestDetails,
+  requestToForm,
   saveUploadLimits,
   SITE_LANGUAGES,
   SITE_TYPES,
   UPLOAD_ACCEPT,
   UPLOAD_CEILING_MB,
+  updateRequestDetails,
   type RequestAttachment,
   type RequestForm as RequestFormValues,
   type UploadLimits,
@@ -107,98 +109,27 @@ function Chips({
   );
 }
 
-export function RequestForm({ userId, onCreated }: { userId: string; onCreated: () => void }) {
+type SetField = <K extends keyof RequestFormValues>(key: K, value: RequestFormValues[K]) => void;
+
+/** The answer groups shared by the client's new request and the admin's edit of a saved one. */
+function RequestFields({
+  form,
+  set,
+  budgetMin,
+  budgetMax,
+  setBudgetMin,
+  setBudgetMax,
+}: {
+  form: RequestFormValues;
+  set: SetField;
+  budgetMin: string;
+  budgetMax: string;
+  setBudgetMin: (value: string) => void;
+  setBudgetMax: (value: string) => void;
+}) {
   const { tr } = usePrefs();
-  const [form, setForm] = useState<RequestFormValues>(EMPTY_REQUEST_FORM);
-  const [budgetMin, setBudgetMin] = useState("");
-  const [budgetMax, setBudgetMax] = useState("");
-  const [files, setFiles] = useState<File[]>([]);
-  const [limits, setLimits] = useState<UploadLimits>(DEFAULT_UPLOAD_LIMITS);
-  const [fileError, setFileError] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    void loadUploadLimits().then((value) => {
-      if (live) setLimits(value);
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  const set = <K extends keyof RequestFormValues>(key: K, value: RequestFormValues[K]) =>
-    setForm((current) => ({ ...current, [key]: value }));
-
-  const addFiles = (picked: FileList | null) => {
-    if (!picked) return;
-    const next = [...files];
-    const problems: string[] = [];
-    for (const file of Array.from(picked)) {
-      if (next.length >= limits.maxFiles) {
-        problems.push(tr(`الحد الأقصى ${limits.maxFiles} مرفقات للطلب.`, `A request takes up to ${limits.maxFiles} attachments.`));
-        break;
-      }
-      const problem = checkUpload(file, limits);
-      if (problem === "image_too_large") {
-        problems.push(tr(`«${file.name}»: حجم الصورة أكبر من ${limits.imageMb} ميجا.`, `“${file.name}”: images must be ${limits.imageMb} MB or smaller.`));
-      } else if (problem === "file_too_large") {
-        problems.push(tr(`«${file.name}»: حجم الملف أكبر من ${limits.fileMb} ميجا.`, `“${file.name}”: files must be ${limits.fileMb} MB or smaller.`));
-      } else if (problem === "type") {
-        problems.push(tr(`«${file.name}»: نوع الملف غير مسموح.`, `“${file.name}”: this file type is not allowed.`));
-      } else {
-        next.push(file);
-      }
-    }
-    setFiles(next);
-    setFileError(problems.length ? problems.join(" ") : null);
-  };
-
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setError(null);
-    const min = budgetMin ? Number(budgetMin) : null;
-    const max = budgetMax ? Number(budgetMax) : null;
-    if (!userId) {
-      setError(tr("تعذّر التحقق من الحساب. سجّل الدخول مرة أخرى.", "Could not verify the account. Sign in again."));
-      return;
-    }
-    if (min !== null && (!Number.isFinite(min) || min < 0)) {
-      setError(tr("أدخل حدًا أدنى صحيحًا للميزانية.", "Enter a valid minimum budget."));
-      return;
-    }
-    if (max !== null && (!Number.isFinite(max) || max < 0 || (min !== null && max < min))) {
-      setError(tr("أدخل حدًا أعلى صحيحًا لا يقل عن الحد الأدنى.", "Enter a valid maximum budget greater than or equal to the minimum."));
-      return;
-    }
-    setSaving(true);
-    try {
-      await createClientRequest(userId, { ...form, budgetMin: min, budgetMax: max }, files);
-      onCreated();
-    } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "";
-      console.error("[client portal] failed to create service request:", message);
-      setError(
-        message.startsWith("upload:")
-          ? tr("تعذّر رفع المرفقات الآن. احذف المرفقات وأرسل الطلب، أو حاول لاحقًا.", "The attachments could not be uploaded right now. Remove them and send the request, or try again later.")
-          : tr("تعذّر إرسال الطلب الآن. حاول مرة أخرى.", "The request could not be sent right now. Please try again."),
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
   return (
-    <section className={card}>
-      <h2 className="text-xl font-bold">{tr("طلب خدمة جديدة", "New service request")}</h2>
-      <p className="mt-2 text-sm text-slate-400">
-        {tr(
-          "كلما كانت التفاصيل أوضح، وصلك عرض السعر أسرع وأدق. الحقول المطلوبة: اسم المشروع فقط.",
-          "The clearer the details, the faster and more accurate your quote. Only the project name is required.",
-        )}
-      </p>
-      <form onSubmit={(event) => void submit(event)} className="mt-6 grid gap-5">
+    <>
         <Group title={tr("١. أساسيات المشروع", "1. Project basics")}>
           <label className={label}>
             {tr("اسم المشروع", "Project name")}
@@ -278,6 +209,118 @@ export function RequestForm({ userId, onCreated }: { userId: string; onCreated: 
             <input type="date" value={form.deadline} onChange={(e) => set("deadline", e.target.value)} className={input} />
           </label>
         </Group>
+    </>
+  );
+}
+
+/** null when the two budget inputs are usable, otherwise which one is wrong. */
+function budgetProblem(min: number | null, max: number | null): "min" | "max" | null {
+  if (min !== null && (!Number.isFinite(min) || min < 0)) return "min";
+  if (max !== null && (!Number.isFinite(max) || max < 0 || (min !== null && max < min))) return "max";
+  return null;
+}
+
+export function RequestForm({ userId, onCreated }: { userId: string; onCreated: () => void }) {
+  const { tr } = usePrefs();
+  const [form, setForm] = useState<RequestFormValues>(EMPTY_REQUEST_FORM);
+  const [budgetMin, setBudgetMin] = useState("");
+  const [budgetMax, setBudgetMax] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+  const [limits, setLimits] = useState<UploadLimits>(DEFAULT_UPLOAD_LIMITS);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    void loadUploadLimits().then((value) => {
+      if (live) setLimits(value);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const set = <K extends keyof RequestFormValues>(key: K, value: RequestFormValues[K]) =>
+    setForm((current) => ({ ...current, [key]: value }));
+
+  const addFiles = (picked: FileList | null) => {
+    if (!picked) return;
+    const next = [...files];
+    const problems: string[] = [];
+    for (const file of Array.from(picked)) {
+      if (next.length >= limits.maxFiles) {
+        problems.push(tr(`الحد الأقصى ${limits.maxFiles} مرفقات للطلب.`, `A request takes up to ${limits.maxFiles} attachments.`));
+        break;
+      }
+      const problem = checkUpload(file, limits);
+      if (problem === "image_too_large") {
+        problems.push(tr(`«${file.name}»: حجم الصورة أكبر من ${limits.imageMb} ميجا.`, `“${file.name}”: images must be ${limits.imageMb} MB or smaller.`));
+      } else if (problem === "file_too_large") {
+        problems.push(tr(`«${file.name}»: حجم الملف أكبر من ${limits.fileMb} ميجا.`, `“${file.name}”: files must be ${limits.fileMb} MB or smaller.`));
+      } else if (problem === "type") {
+        problems.push(tr(`«${file.name}»: نوع الملف غير مسموح.`, `“${file.name}”: this file type is not allowed.`));
+      } else {
+        next.push(file);
+      }
+    }
+    setFiles(next);
+    setFileError(problems.length ? problems.join(" ") : null);
+  };
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError(null);
+    const min = budgetMin ? Number(budgetMin) : null;
+    const max = budgetMax ? Number(budgetMax) : null;
+    if (!userId) {
+      setError(tr("تعذّر التحقق من الحساب. سجّل الدخول مرة أخرى.", "Could not verify the account. Sign in again."));
+      return;
+    }
+    const problem = budgetProblem(min, max);
+    if (problem) {
+      setError(
+        problem === "min"
+          ? tr("أدخل حدًا أدنى صحيحًا للميزانية.", "Enter a valid minimum budget.")
+          : tr("أدخل حدًا أعلى صحيحًا لا يقل عن الحد الأدنى.", "Enter a valid maximum budget greater than or equal to the minimum."),
+      );
+      return;
+    }
+    setSaving(true);
+    try {
+      await createClientRequest(userId, { ...form, budgetMin: min, budgetMax: max }, files);
+      onCreated();
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "";
+      console.error("[client portal] failed to create service request:", message);
+      setError(
+        message.startsWith("upload:")
+          ? tr("تعذّر رفع المرفقات الآن. احذف المرفقات وأرسل الطلب، أو حاول لاحقًا.", "The attachments could not be uploaded right now. Remove them and send the request, or try again later.")
+          : tr("تعذّر إرسال الطلب الآن. حاول مرة أخرى.", "The request could not be sent right now. Please try again."),
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section className={card}>
+      <h2 className="text-xl font-bold">{tr("طلب خدمة جديدة", "New service request")}</h2>
+      <p className="mt-2 text-sm text-slate-400">
+        {tr(
+          "كلما كانت التفاصيل أوضح، وصلك عرض السعر أسرع وأدق. الحقول المطلوبة: اسم المشروع فقط.",
+          "The clearer the details, the faster and more accurate your quote. Only the project name is required.",
+        )}
+      </p>
+      <form onSubmit={(event) => void submit(event)} className="mt-6 grid gap-5">
+        <RequestFields
+          form={form}
+          set={set}
+          budgetMin={budgetMin}
+          budgetMax={budgetMax}
+          setBudgetMin={setBudgetMin}
+          setBudgetMax={setBudgetMax}
+        />
 
         <Group
           title={tr("٦. صور وملفات", "6. Images and files")}
@@ -441,6 +484,94 @@ export function RequestDetailsView({ specs, designPrefs }: { specs: unknown; des
 }
 
 /** Admin control for the largest image and file a client may attach to a request. */
+type EditableRequest = {
+  id: string;
+  title: string;
+  site_type: string;
+  description: string | null;
+  budget_min: number | null;
+  budget_max: number | null;
+  specs?: unknown;
+  design_prefs?: unknown;
+};
+
+/** The admin's edit of what the client answered: every field of the form, and removing attachments. */
+export function RequestEditor({ request, onSaved }: { request: EditableRequest; onSaved: () => void }) {
+  const { tr } = usePrefs();
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState<RequestFormValues>(() => requestToForm(request));
+  const [budgetMin, setBudgetMin] = useState(request.budget_min?.toString() ?? "");
+  const [budgetMax, setBudgetMax] = useState(request.budget_max?.toString() ?? "");
+  const [attachments, setAttachments] = useState(() => readRequestDetails(request.specs, request.design_prefs).attachments);
+  const [problem, setProblem] = useState<string | null>(null);
+  const save = useSave(onSaved);
+  const set: SetField = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const min = budgetMin ? Number(budgetMin) : null;
+    const max = budgetMax ? Number(budgetMax) : null;
+    if (budgetProblem(min, max)) {
+      setProblem(tr("راجع قيم الميزانية: الحد الأعلى لا يقل عن الأدنى.", "Check the budget: the maximum cannot be below the minimum."));
+      return;
+    }
+    setProblem(null);
+    void save.run(
+      () => updateRequestDetails(request, { ...form, budgetMin: min, budgetMax: max }, attachments),
+      tr("تم حفظ بيانات الطلب.", "Request details saved."),
+    );
+  };
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="mt-3 inline-flex h-9 items-center gap-2 rounded-lg border border-white/10 px-3 text-xs hover:bg-white/[0.04]"
+      >
+        <Pencil className="size-3.5" aria-hidden />
+        {tr("تعديل بيانات الطلب", "Edit request details")}
+      </button>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className="mt-4 grid gap-5 rounded-xl border border-[#64d9ff]/20 p-3 sm:p-4" aria-label={tr("تعديل بيانات الطلب", "Edit request details")}>
+      <RequestFields form={form} set={set} budgetMin={budgetMin} budgetMax={budgetMax} setBudgetMin={setBudgetMin} setBudgetMax={setBudgetMax} />
+      {attachments.length ? (
+        <Group title={tr("المرفقات", "Attachments")} hint={tr("المرفق المحذوف يُمسح نهائيًا عند الحفظ.", "A removed attachment is deleted for good when you save.")}>
+          <ul className="grid gap-2 lg:col-span-2">
+            {attachments.map((attachment) => (
+              <li key={attachment.path} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-white/[0.07] px-3 py-2 text-sm">
+                <span className="min-w-0 truncate">
+                  {attachment.name} <span className="text-xs text-slate-500">· {sizeText(attachment.size)}</span>
+                </span>
+                <button
+                  type="button"
+                  aria-label={tr(`حذف ${attachment.name}`, `Remove ${attachment.name}`)}
+                  onClick={() => setAttachments(attachments.filter((a) => a.path !== attachment.path))}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-white/[0.06] hover:text-red-300"
+                >
+                  <Trash2 className="size-4" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Group>
+      ) : null}
+      <FormStatus error={problem ?? save.error} done={save.done} />
+      <div className="flex flex-wrap gap-3">
+        <button type="submit" disabled={save.saving} className={primary}>
+          {save.saving ? tr("جارٍ الحفظ...", "Saving...") : tr("حفظ بيانات الطلب", "Save request details")}
+        </button>
+        <button type="button" onClick={() => setOpen(false)} className="inline-flex h-11 items-center rounded-xl border border-white/10 px-4 text-sm">
+          {tr("إغلاق", "Close")}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export function UploadLimitsCard() {
   const { tr } = usePrefs();
   const [imageMb, setImageMb] = useState(String(DEFAULT_UPLOAD_LIMITS.imageMb));

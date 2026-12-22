@@ -163,8 +163,12 @@ const lines = (value: string) =>
     .filter(Boolean)
     .slice(0, 10);
 
-/** The row columns that hold the answers; the same keys the assistant writes, plus the new ones. */
-export function requestColumns(form: RequestForm, attachments: RequestAttachment[]) {
+/**
+ * The row columns that hold the answers; the same keys the assistant writes, plus the new ones.
+ * `previous` is the saved specs of a request being edited, so answers this form does not show are kept.
+ */
+export function requestColumns(form: RequestForm, attachments: RequestAttachment[], previous?: { specs: unknown; designPrefs: unknown }) {
+  const before = previous ? record(previous.specs) : { source: "client_form" };
   return {
     title: form.title.trim(),
     site_type: form.siteType,
@@ -172,6 +176,7 @@ export function requestColumns(form: RequestForm, attachments: RequestAttachment
     budget_min: form.budgetMin,
     budget_max: form.budgetMax,
     specs: {
+      ...before,
       business_field: text(form.businessField),
       target_audience: text(form.targetAudience),
       page_count: form.pageCount,
@@ -184,9 +189,8 @@ export function requestColumns(form: RequestForm, attachments: RequestAttachment
       ready_assets: form.readyAssets,
       deadline: form.deadline || null,
       attachments,
-      source: "client_form",
     },
-    design_prefs: { style: text(form.style), references: lines(form.references) },
+    design_prefs: { ...(previous ? record(previous.designPrefs) : {}), style: text(form.style), references: lines(form.references) },
   };
 }
 
@@ -239,6 +243,61 @@ export function readRequestDetails(specs: unknown, designPrefs: unknown): Reques
     references: strList(d["references"]),
     attachments,
   };
+}
+
+type SavedRequest = {
+  id: string;
+  title: string;
+  site_type: string;
+  description: string | null;
+  budget_min: number | null;
+  budget_max: number | null;
+  specs?: unknown;
+  design_prefs?: unknown;
+};
+
+/** A saved request as form values, for editing; answers it never had take the form's defaults. */
+export function requestToForm(row: Omit<SavedRequest, "id">): RequestForm {
+  const d = readRequestDetails(row.specs, row.design_prefs);
+  return {
+    title: row.title,
+    siteType: row.site_type || EMPTY_REQUEST_FORM.siteType,
+    description: row.description ?? "",
+    businessField: d.businessField,
+    targetAudience: d.targetAudience,
+    pageCount: d.pageCount || EMPTY_REQUEST_FORM.pageCount,
+    siteLanguage: d.siteLanguage || EMPTY_REQUEST_FORM.siteLanguage,
+    features: d.features,
+    otherFeatures: d.otherFeatures,
+    hasDomain: d.hasDomain || EMPTY_REQUEST_FORM.hasDomain,
+    domainName: d.domainName,
+    hasHosting: d.hasHosting || EMPTY_REQUEST_FORM.hasHosting,
+    readyAssets: d.readyAssets,
+    style: d.style,
+    references: d.references.join("\n"),
+    deadline: d.deadline,
+    budgetMin: row.budget_min,
+    budgetMax: row.budget_max,
+  };
+}
+
+/** Saves an admin's edit of a request's answers, then deletes the attachments the edit removed. */
+export async function updateRequestDetails(row: SavedRequest, form: RequestForm, keep: RequestAttachment[]) {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const removed = readRequestDetails(row.specs, row.design_prefs)
+    .attachments.filter((a) => !keep.some((k) => k.path === a.path))
+    .map((a) => a.path);
+  const { data, error } = await supabase
+    .from("requests")
+    .update({ ...requestColumns(form, keep, { specs: row.specs, designPrefs: row.design_prefs }), updated_at: new Date().toISOString() })
+    .eq("id", row.id)
+    .select("id");
+  if (error) throw new Error(error.message);
+  if (!data?.length) throw new Error("The request was not updated.");
+  if (removed.length) {
+    const { error: removeError } = await supabase.storage.from(REQUEST_BUCKET).remove(removed);
+    if (removeError) console.error("[requests] removing attachments:", removeError.message);
+  }
 }
 
 /** Uploads the attachments, then saves the request; nothing is left behind when either step fails. */
