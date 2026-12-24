@@ -1,9 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, ArrowUpRight, Check, Clock, Star } from "lucide-react";
-import { categoryLabel, formatPrice, type Package, type PortfolioItem, type Review, type Service } from "@/lib/content";
+import { ArrowLeft, ArrowUpRight, Check, Clock, Sparkles, Star, X } from "lucide-react";
+import { afterDiscount, categoryLabel, formatPrice, type Package, type PortfolioItem, type Review, type Service } from "@/lib/content";
 import { usePrefs } from "@/lib/preferences";
+import type { LivePrice } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 import { Icon } from "./icon";
+import { ACCENT_FILL, Countdown } from "./pricing-offers";
 import { btn } from "./ui-kit";
 
 const cardBase =
@@ -135,9 +137,21 @@ export function ReviewCard({ review }: { review: Review }) {
   );
 }
 
-export function PackageCard({ pkg }: { pkg: Package }) {
+export function PackageCard({ pkg, live, skew, onOfferEnd }: { pkg: Package; live: LivePrice; skew: number; onOfferEnd: () => void }) {
   const { tr, pick, lang } = usePrefs();
   const name = pick(pkg.name);
+  const off = pkg.discountPercent;
+  const showMoney = pkg.paymentMode !== "points" && live.final !== null;
+  const showPoints = pkg.paymentMode !== "cash" && pkg.pointsPrice !== null;
+  const offer = showMoney ? live.offer : null;
+  const badge = pkg.badge ? pick(pkg.badge) : pkg.popular ? tr("الباقة المميزة", "Featured") : null;
+  const meta = [
+    pkg.pages !== null ? tr(`عدد الصفحات: ${pkg.pages}`, `Pages: ${pkg.pages}`) : null,
+    pkg.revisions !== null ? tr(`جولات التعديل: ${pkg.revisions}`, `Revision rounds: ${pkg.revisions}`) : null,
+    pkg.supportDays !== null ? tr(`دعم فني ${pkg.supportDays} يومًا`, `${pkg.supportDays} days support`) : null,
+    pkg.hosting ? tr("تشمل الاستضافة", "Hosting included") : null,
+    pkg.domain ? tr("تشمل الدومين", "Domain included") : null,
+  ].filter((m): m is string => m !== null);
   return (
     <article
       className={cn(
@@ -146,24 +160,67 @@ export function PackageCard({ pkg }: { pkg: Package }) {
         pkg.popular && "border-primary/60 shadow-glow lg:-translate-y-3 lg:hover:-translate-y-3",
       )}
     >
-      {pkg.popular ? (
-        <span className="absolute -top-3 start-6 rounded-full bg-cta-gradient px-3 py-1 text-xs font-bold text-on-brand">
-          {tr("الأكثر طلبًا", "Most popular")}
-        </span>
+      {badge ? (
+        <span className="absolute -top-3 start-6 rounded-full bg-cta-gradient px-3 py-1 text-xs font-bold text-on-brand">{badge}</span>
       ) : null}
-      <h3 className="text-xl font-extrabold text-foreground" dir="auto">
+      {pkg.imageUrl ? (
+        <img src={pkg.imageUrl} alt="" loading="lazy" className="mb-4 aspect-[16/9] w-full rounded-2xl object-cover" />
+      ) : null}
+      {pkg.tagline ? (
+        <span className="text-xs font-bold uppercase tracking-wide text-primary">{pick(pkg.tagline)}</span>
+      ) : null}
+      <h3 className="mt-1 text-xl font-extrabold text-foreground" dir="auto">
         {name}
       </h3>
       <p className="mt-2 min-h-10 text-sm leading-relaxed text-muted-foreground">{pick(pkg.description)}</p>
       <div className="mt-5 border-y border-border py-5">
-        {pkg.price !== null ? (
-          <>
-            <span className="block text-xs text-muted-foreground">{tr("يبدأ من", "Starting from")}</span>
-            <span className="mt-1 block text-4xl font-extrabold tracking-tight text-foreground" dir="ltr">
-              {formatPrice(pkg.price, pkg.currency, lang)}
+        {showMoney && live.percent > 0 ? (
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            {offer?.badge ? (
+              <span className={cn("rounded-full px-2.5 py-1 text-xs font-bold", ACCENT_FILL[offer.accent])}>{pick(offer.badge)}</span>
+            ) : null}
+            <span className="rounded-full bg-success/15 px-2.5 py-1 text-xs font-bold text-success">
+              {tr(`خصم ${live.percent}%`, `${live.percent}% off`)}
             </span>
+          </div>
+        ) : null}
+        {showMoney && live.final !== null && live.regular !== null ? (
+          <>
+            {pkg.priceFrom ? <span className="block text-xs text-muted-foreground">{tr("يبدأ من", "Starting from")}</span> : null}
+            <span className="mt-1 block text-4xl font-extrabold tracking-tight text-foreground" dir="ltr">
+              {formatPrice(live.final, pkg.currency, lang)}
+            </span>
+            {live.saved > 0 ? (
+              <>
+                <span className="block text-sm text-muted-foreground line-through" dir="ltr">
+                  {formatPrice(live.regular, pkg.currency, lang)}
+                </span>
+                <span className="mt-1 block text-xs font-bold text-success">
+                  {tr("وفّر ", "Save ")}
+                  <span dir="ltr">{formatPrice(live.saved, pkg.currency, lang)}</span>
+                </span>
+              </>
+            ) : null}
+            {offer && offer.remaining !== null ? (
+              <span className="mt-1 block text-xs text-muted-foreground">
+                {tr(`المتاح بسعر العرض: ${offer.remaining} طلب`, `${offer.remaining} orders left at this price`)}
+              </span>
+            ) : null}
+            {offer?.endsAt && (offer.countdown === "cards" || offer.countdown === "both") ? (
+              <div className="mt-3">
+                <span className="mb-1.5 block text-xs font-medium text-muted-foreground">{tr("ينتهي العرض خلال:", "Offer ends in:")}</span>
+                <Countdown endsAt={offer.endsAt} skew={skew} onEnd={onOfferEnd} />
+              </div>
+            ) : null}
           </>
-        ) : (
+        ) : null}
+        {showPoints && pkg.pointsPrice !== null ? (
+          <span className={cn("block font-bold text-primary", showMoney ? "mt-2 text-sm" : "text-3xl")}>
+            {showMoney ? tr("أو ", "or ") : ""}
+            <span dir="ltr">{afterDiscount(pkg.pointsPrice, off, "points").toLocaleString("en-US")}</span> {tr("نقطة AT_POINT", "AT_POINT")}
+          </span>
+        ) : null}
+        {!showMoney && !showPoints ? (
           <>
             <span className="block text-xs text-muted-foreground">{tr("السعر", "Price")}</span>
             <span className="mt-1 block text-2xl font-extrabold text-gradient">{tr("حسب عرض السعر", "By quote")}</span>
@@ -171,28 +228,53 @@ export function PackageCard({ pkg }: { pkg: Package }) {
               {tr("يُحدد بعد مراجعة المتطلبات", "Set after reviewing your requirements")}
             </span>
           </>
-        )}
+        ) : null}
       </div>
       {pkg.delivery ? (
         <p className="mt-4 inline-flex items-center gap-2 text-xs font-medium text-muted-foreground">
           <Clock className="size-4 text-primary" aria-hidden="true" />
-          {tr("مدة التسليم:", "Delivery:")} {pick(pkg.delivery)}
+          {tr("مدة التنفيذ التقديرية:", "Estimated delivery:")} {pick(pkg.delivery)}
         </p>
       ) : null}
+      {meta.length ? (
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {meta.map((m) => (
+            <li key={m} className="rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground">
+              {m}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <ul className="mt-4 grid flex-1 content-start gap-3">
-        {pkg.features.map((f, i) => (
-          <li key={i} className="flex items-start gap-2.5 text-sm text-foreground">
-            <Check className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
-            <span>{pick(f)}</span>
-          </li>
-        ))}
+        {pkg.features.map((f, i) => {
+          const key = pkg.featureKey[i] === true;
+          return (
+            <li key={i} className={cn("flex items-start gap-2.5 text-sm text-foreground", key && "font-bold")}>
+              {key ? (
+                <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+              ) : (
+                <Check className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
+              )}
+              <span>{pick(f)}</span>
+            </li>
+          );
+        })}
       </ul>
-      <Link
-        to="/contact"
-        search={{ subject: tr(`باقة ${name}`, `${name} plan`) }}
-        className={btn(pkg.popular ? "primary" : "outline", "md", "mt-6 w-full")}
-      >
-        {pkg.price !== null ? tr("اطلب هذه الباقة", "Choose this plan") : tr("اطلب عرض سعر", "Request a quote")}
+      {pkg.notIncluded.length ? (
+        <div className="mt-4 border-t border-border pt-4">
+          <p className="text-xs font-bold text-muted-foreground">{tr("لا يشمل السعر:", "Not included in the price:")}</p>
+          <ul className="mt-2 grid gap-1.5">
+            {pkg.notIncluded.map((f, i) => (
+              <li key={i} className="flex items-start gap-2 text-xs text-muted-foreground">
+                <X className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                <span>{pick(f)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <Link to="/account" search={{ section: "packages" }} className={btn(pkg.popular ? "primary" : "outline", "md", "mt-6 w-full")}>
+        {pkg.cta ? pick(pkg.cta) : showMoney || showPoints ? tr("اطلب هذه الباقة", "Choose this plan") : tr("اطلب عرض سعر", "Request a quote")}
       </Link>
     </article>
   );

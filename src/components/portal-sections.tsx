@@ -1,4 +1,4 @@
-import { Check, Copy, KeyRound, Languages, Mail, MessageCircle, Moon, Search, Send, Star, Sun } from "lucide-react";
+import { Check, KeyRound, Languages, Mail, MessageCircle, Moon, Search, Send, Star, Sun } from "lucide-react";
 import { Children, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { AdminBadge, ChatBubble, ChatComposer, ChatScroll } from "@/components/chat";
 import { LogoMark } from "@/components/logo";
@@ -687,34 +687,6 @@ export function SupportSection({
         </section>
       </aside>
     </div>
-  );
-}
-
-export function ReferralSection() {
-  const { tr } = usePrefs();
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.origin);
-      setCopied(true);
-    } catch (cause) {
-      console.error("[client portal] copy failed", cause);
-    }
-  };
-  return (
-    <section className={card}>
-      <h2 className="text-xl font-bold">{tr("دعوة صديق", "Invite a friend")}</h2>
-      <p className="mt-2 text-sm text-slate-400">
-        {tr(
-          "انسخ رابط الموقع وشاركه مع من يحتاج موقعًا أو متجرًا إلكترونيًا.",
-          "Copy the site link and share it with anyone who needs a website or online store.",
-        )}
-      </p>
-      <button onClick={() => void copy()} className={`${primary} mt-5`}>
-        {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
-        {copied ? tr("تم نسخ الرابط", "Link copied") : tr("نسخ رابط الموقع", "Copy site link")}
-      </button>
-    </section>
   );
 }
 

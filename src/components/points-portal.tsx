@@ -1,11 +1,10 @@
-import { Check, Copy, ExternalLink, Gift, Lock, Sparkles, Ticket, Wallet as WalletIcon } from "lucide-react";
+import { Check, ExternalLink, Gift, Lock, Sparkles, Ticket, Wallet as WalletIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { usePrefs } from "@/lib/preferences";
 import {
   claimDaily,
   claimProfile,
   EMPTY_WALLET,
-  inviteLink,
   loadClientPoints,
   offerIsLive,
   offerPrice,
@@ -141,24 +140,14 @@ type Action = ReturnType<typeof usePointsAction>;
 
 function EarnTab({ data, action, setActive }: { data: ClientPoints; action: Action; setActive: (section: string) => void }) {
   const { tr, pick } = usePrefs();
-  const [copied, setCopied] = useState(false);
-  const rules = data.rules.filter((r) => r.is_enabled && r.points > 0);
+  // Invites have their own section (Invite & Earn) and their own rules.
+  const rules = data.rules.filter((r) => r.is_enabled && r.points > 0 && !r.key.startsWith("referral_"));
   const has = (source: string) => data.transactions.some((t) => t.source === source);
   const gotPoints = (points: number) => ({ ar: `أُضيفت ${num(points)} نقطة إلى رصيدك.`, en: `${num(points)} points were added to your balance.` });
   const claim = (work: () => Promise<number>, already: { ar: string; en: string }) => action.run(async () => {
     const points = await work();
     return points > 0 ? gotPoints(points) : already;
   });
-  const link = data.customerNumber !== null && typeof window !== "undefined" ? inviteLink(window.location.origin, data.customerNumber) : "";
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-    } catch (cause) {
-      console.error("[points] copy failed", cause);
-    }
-  };
-
   return (
     <div className="grid gap-5">
       <section className={glass}>
@@ -170,7 +159,6 @@ function EarnTab({ data, action, setActive }: { data: ClientPoints; action: Acti
               <div className="min-w-0">
                 <h3 className="text-sm font-bold">{pick(RULE_LABELS[rule.key] ?? { ar: rule.key, en: rule.key })}</h3>
                 <p className="mt-1 text-xs text-[#7df1ff]">+{num(rule.points)}</p>
-                {rule.key === "referral_inviter" && link ? <p dir="ltr" className="mt-2 truncate text-xs text-slate-400">{link}</p> : null}
               </div>
               <div className="shrink-0">
                 {rule.key === "daily_login" ? (
@@ -188,13 +176,6 @@ function EarnTab({ data, action, setActive }: { data: ClientPoints; action: Acti
                       </button>
                     </div>
                   )
-                ) : rule.key === "referral_inviter" ? (
-                  link ? (
-                    <button onClick={() => void copy()} className={outline}>
-                      {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
-                      {copied ? tr("تم النسخ", "Copied") : tr("نسخ رابط الدعوة", "Copy invite link")}
-                    </button>
-                  ) : null
                 ) : rule.key === "signup" && has("signup") ? (
                   <span className={`${chip} bg-emerald-400/10 text-emerald-200`}>{tr("تم", "Done")}</span>
                 ) : (

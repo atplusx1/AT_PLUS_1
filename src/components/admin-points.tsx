@@ -10,6 +10,7 @@ import {
   codesCsv,
   deletePointsRow,
   EMPTY_WALLET,
+  fromDraft,
   freezeWallet,
   dailyPoints,
   generateCodes,
@@ -26,6 +27,7 @@ import {
   sourceLabel,
   updatePointsRow,
   type AdminPoints as Data,
+  type Draft,
   type PointsTable,
   type Redemption,
 } from "@/lib/points";
@@ -40,7 +42,6 @@ type Shared = { data: Data; action: Action; nameOf: (id: string | null) => strin
 // ---------- one editor for every list the admin manages ----------
 type FieldType = "text" | "textarea" | "number" | "bool" | "lines" | "url" | "select" | "datetime" | "multi";
 type Field = { key: string; label: L; type: FieldType; required?: boolean; options?: (readonly [string, L])[]; on?: boolean; virtual?: boolean };
-type Draft = Record<string, string | boolean | string[]>;
 
 const toLocal = (iso: string) => {
   const d = new Date(iso);
@@ -58,22 +59,6 @@ function toDraft(fields: Field[], row: Row | null): Draft {
     else draft[f.key] = value === null || value === undefined ? "" : String(value);
   }
   return draft;
-}
-
-/** The stored values for a filled form: empty text becomes null, numbers, dates and lists are parsed. */
-export function fromDraft(fields: Pick<Field, "key" | "type">[], draft: Draft): Record<string, unknown> {
-  const values: Record<string, unknown> = {};
-  for (const f of fields) {
-    const raw = draft[f.key];
-    const text = typeof raw === "string" ? raw.trim() : "";
-    if (f.type === "bool") values[f.key] = raw === true;
-    else if (f.type === "lines") values[f.key] = text.split("\n").map((l) => l.trim()).filter(Boolean);
-    else if (f.type === "multi") values[f.key] = Array.isArray(raw) && raw.length ? raw : null;
-    else if (f.type === "number") values[f.key] = text === "" || !Number.isFinite(Number(text)) ? null : Number(text);
-    else if (f.type === "datetime") values[f.key] = text === "" || Number.isNaN(Date.parse(text)) ? null : new Date(text).toISOString();
-    else values[f.key] = text || null;
-  }
-  return values;
 }
 
 function Crud({

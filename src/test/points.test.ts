@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { fromDraft } from "@/components/admin-points";
-import { dailyPoints, codeProblem, discountPoints, generateCodes, inviteLink, offerIsLive, offerPrice, pendingPoints, pointsError } from "@/lib/points";
+import { afterDiscount, payOptions } from "@/lib/content";
+import { inviteLink, refFromSearch } from "@/lib/referrals";
+import { codeProblem, dailyPoints, discountPoints, fromDraft, generateCodes, offerIsLive, offerPrice, pendingPoints, pointsError } from "@/lib/points";
 
 const NOW = Date.parse("2026-12-22T12:00:00Z");
 const offer = (over: Partial<Parameters<typeof offerIsLive>[0]> = {}) => ({
@@ -82,8 +83,18 @@ describe("points messages and forms", () => {
     expect(pointsError(new Error("network down")).en).toBe("Could not complete this. Please try again.");
   });
 
-  it("builds a personal invite link from the customer number", () => {
-    expect(inviteLink("https://site.example", 1042)).toBe("https://site.example/signup?ref=1042");
+  it("builds a personal invite link from the referral code", () => {
+    expect(inviteLink("https://site.example", "AT8K92X")).toBe("https://site.example/register?ref=AT8K92X");
+    expect(refFromSearch("?ref=at8k92x&src=whatsapp")).toEqual({ code: "AT8K92X", source: "whatsapp" });
+    expect(refFromSearch("?ref=<bad>")).toBeNull();
+  });
+
+  it("prices a package after its discount and offers points only when allowed", () => {
+    expect(afterDiscount(1000, 10, "money")).toBe(900);
+    expect(afterDiscount(999, 10, "points")).toBe(900);
+    expect(payOptions({ paymentMode: "both", pointsPrice: null })).toEqual(["cash"]);
+    expect(payOptions({ paymentMode: "both", pointsPrice: 500 })).toEqual(["cash", "points"]);
+    expect(payOptions({ paymentMode: "cash", pointsPrice: 500 })).toEqual(["cash"]);
   });
 
   it("turns a filled form into stored values", () => {

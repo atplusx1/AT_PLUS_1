@@ -35,19 +35,6 @@ const TABLES: TableDef[] = [
     ],
   },
   {
-    table: "packages",
-    label: { ar: "الباقات", en: "Packages" },
-    titleKey: "name",
-    fields: [
-      { key: "name", label: { ar: "اسم الباقة", en: "Package name" }, type: "text", required: true },
-      { key: "price", label: { ar: "السعر", en: "Price" }, type: "number" },
-      { key: "delivery_days", label: { ar: "مدة التسليم (أيام)", en: "Delivery time (days)" }, type: "number" },
-      { key: "revision_rounds", label: { ar: "عدد جولات التعديل", en: "Revision rounds" }, type: "number" },
-      { key: "features", label: { ar: "المميزات (كل ميزة في سطر)", en: "Features (one per line)" }, type: "lines" },
-      published,
-    ],
-  },
-  {
     table: "portfolio_items",
     label: { ar: "معرض الأعمال", en: "Portfolio" },
     titleKey: "title",

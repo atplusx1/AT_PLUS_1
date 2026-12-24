@@ -18,11 +18,14 @@ import {
   Menu,
   Sparkles,
   Coins,
+  Gift,
+  Package,
 } from "lucide-react";
 import { Children, useCallback, useEffect, useState, type ReactNode } from "react";
 import { AssistantPanel } from "@/components/assistant";
 import { PointsSection } from "@/components/points-portal";
-import { claimRememberedInvite } from "@/lib/points";
+import { PackageOrderSection } from "@/components/package-order";
+import { InviteSection } from "@/components/referral-portal";
 import { RequestDetailsView, RequestForm } from "@/components/request-form";
 import { useSession } from "@/lib/auth";
 import { usePrefs } from "@/lib/preferences";
@@ -38,7 +41,6 @@ import {
   MarkNotificationsReadButton,
   MessagesSection,
   ProfileSection,
-  ReferralSection,
   ReviewsSection,
   SettingsSection,
   SupportSection,
@@ -51,7 +53,7 @@ export const Route = createFileRoute("/account")({
   head: () => ({ meta: seo("حساب العميل", "إدارة الطلبات والمشروعات والفواتير في AT_PLUS_1.") }),
   validateSearch: (search: Record<string, unknown>): { section?: string } => {
     const section = search["section"];
-    return typeof section === "string" && section ? { section } : {};
+    return typeof section === "string" && /^[a-z-]{1,30}$/.test(section) ? { section } : {};
   },
   component: AccountDashboard,
 });
@@ -60,6 +62,7 @@ const clientNav = [
   ["overview", "الرئيسية", "Overview", Home],
   ["profile", "الملف الشخصي", "Profile", UserRound],
   ["new-request", "طلب خدمة جديدة", "New request", Plus],
+  ["packages", "باقات المواقع", "Website packages", Package],
   ["requests", "طلباتي", "My requests", ReceiptText],
   ["projects", "مشروعاتي", "My projects", FolderKanban],
   ["assistant", "المساعد الذكي", "AT Assistant", Sparkles],
@@ -71,7 +74,7 @@ const clientNav = [
   ["files", "ملفاتي وتسليماتي", "Files", Download],
   ["support", "الدعم الفني", "Support", LifeBuoy],
   ["reviews", "التقييمات", "Reviews", Star],
-  ["referral", "دعوة صديق", "Referral", Users],
+  ["referral", "ادعُ واكسب", "Invite & Earn", Gift],
   ["settings", "الإعدادات", "Settings", Settings],
 ] as const;
 
@@ -80,7 +83,7 @@ function AccountDashboard() {
   const { session, loading } = useSession();
   const navigate = useNavigate();
   const { section } = Route.useSearch();
-  const [active, setActive] = useState(() => (section && clientNav.some(([key]) => key === section) ? section : "overview"));
+  const [active, setActive] = useState(() => (section && clientNav.some((item) => item[0] === section) ? section : "overview"));
   const [mobileOpen, setMobileOpen] = useState(false);
   const [dashboard, setDashboard] = useState<ClientDashboardData | null>(null);
   const [dataError, setDataError] = useState<string | null>(null);
@@ -125,12 +128,6 @@ function AccountDashboard() {
       return undefined;
     }
   }, [projectIdsKey, refresh, requestIdsKey, session]);
-
-  // An invite link opened before signing up is recorded once, on the first visit to the account.
-  const sessionUserId = session?.user.id;
-  useEffect(() => {
-    if (sessionUserId) void claimRememberedInvite();
-  }, [sessionUserId]);
 
   const signOut = async () => {
     await supabase?.auth.signOut();
@@ -570,7 +567,8 @@ function PortalContent({
   }
   if (active === "assistant") return <AssistantPanel variant="page" />;
   if (active === "points") return <PointsSection userId={userId} setActive={setActive} />;
-  if (active === "referral") return <ReferralSection />;
+  if (active === "referral") return <InviteSection />;
+  if (active === "packages") return <PackageOrderSection userId={userId} onOrdered={refresh} />;
   if (active === "settings") return <SettingsSection />;
   return null;
 }
