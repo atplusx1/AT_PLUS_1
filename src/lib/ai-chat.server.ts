@@ -57,10 +57,15 @@ async function buildContext(db: Db | null, service: Db, userId: string, admin: b
   const latest = { ascending: false };
   const [services, packages, faqs] = await Promise.all([
     rows(db.from("services").select("title_ar,title_en,summary_ar,summary_en,base_price,estimated_days").eq("is_published", true).order("sort_order").limit(40)),
-    rows(db.from("packages").select("name,price,delivery_days,revision_rounds,features").eq("is_published", true).limit(20)),
+    rows(db.from("packages").select("id,name,price,currency,price_from,pages_count,delivery_days,delivery_days_max,revision_rounds,support_days,features,not_included").eq("is_published", true).order("sort_order").limit(20)),
     rows(db.from("faqs").select("question_ar,answer_ar,question_en,answer_en").order("sort_order").limit(40)),
   ]);
-  Object.assign(out, { services, packages, faqs });
+  // `price` is a package's regular price; `live_offers` holds the lower prices that apply right now, as the database reports them.
+  const [offers, addons] = await Promise.all([
+    db.rpc("pricing_public").then((r) => (r.error ? null : (r.data as unknown))),
+    rows(db.from("package_addons").select("title_ar,title_en,price,price_from,currency").eq("is_published", true).order("sort_order").limit(40)),
+  ]);
+  Object.assign(out, { services, packages, faqs, live_offers: offers, package_addons: addons });
   if (admin) {
     // An admin can edit hidden items and the portfolio too, so the assistant needs their exact names.
     const [hiddenServices, hiddenPackages, portfolio] = await Promise.all([

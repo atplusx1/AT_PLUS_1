@@ -54,6 +54,7 @@ import {
 } from "@/lib/assistant";
 import { ACTIONS, CONTENT_SECTIONS, isContentSection } from "@/lib/ai-actions";
 import { authErrorMessage, NOT_CONFIGURED, useSession } from "@/lib/auth";
+import { inviteSignupData } from "@/lib/referrals";
 import { usePrefs } from "@/lib/preferences";
 import { statusLabel } from "@/lib/status";
 import { supabase } from "@/lib/supabase";
@@ -539,7 +540,7 @@ function GuestAuth() {
       const { data, error: authError } = await supabase.auth.signUp({
         email: cleanEmail,
         password,
-        options: { emailRedirectTo: window.location.origin, data: { full_name: name.trim() } },
+        options: { emailRedirectTo: window.location.origin, data: { full_name: name.trim(), ...inviteSignupData() } },
       });
       if (authError) return setError(pick(authErrorMessage(authError.message)));
       // An address that already has an account comes back with no identities and gets no email.

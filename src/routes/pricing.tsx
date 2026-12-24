@@ -2,16 +2,26 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Info } from "lucide-react";
 import { PackageCard } from "@/components/cards";
+import { AddonsList, CompareTable, OfferBanner, usePricing } from "@/components/pricing-offers";
 import { RouteError, RouteNotFound } from "@/components/sections";
 import { btn, Container, PageHeader } from "@/components/ui-kit";
 import { packagesQuery } from "@/lib/content";
 import { usePrefs } from "@/lib/preferences";
+import { addonsQuery, pricingQuery } from "@/lib/pricing";
 import { seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/pricing")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(packagesQuery),
+  loader: async ({ context }) => {
+    // Offers and add-ons are extras: the packages still show when either cannot be read.
+    const extra = (work: Promise<unknown>) => work.catch((cause: unknown) => console.error("[pricing] extra data unavailable", cause));
+    await Promise.all([
+      context.queryClient.ensureQueryData(packagesQuery),
+      extra(context.queryClient.ensureQueryData(pricingQuery)),
+      extra(context.queryClient.ensureQueryData(addonsQuery)),
+    ]);
+  },
   head: () => ({
-    meta: seo("الباقات والأسعار", "باقات AT_PLUS_1: Starter و Professional و Business و Custom. المشروعات المخصصة تُسعَّر بعد المراجعة وعرض السعر."),
+    meta: seo("الباقات والأسعار", "باقات تصميم المواقع من AT_PLUS_1: Starter و Business و Professional و E-Commerce و Elite، مع العروض الحالية والخدمات الإضافية ومقارنة بين الباقات."),
   }),
   component: Pricing,
   errorComponent: RouteError,
@@ -21,6 +31,9 @@ export const Route = createFileRoute("/pricing")({
 function Pricing() {
   const { tr } = usePrefs();
   const { data: packages } = useSuspenseQuery(packagesQuery);
+  const { pricing, priceOf, ended, onOfferEnd } = usePricing();
+  const now = Date.now() + pricing.skew;
+  const banners = pricing.offers.filter((o) => o.showBanner && !(o.endsAt && Date.parse(o.endsAt) <= now));
   return (
     <>
       <PageHeader
@@ -33,10 +46,33 @@ function Pricing() {
       />
       <section className="py-16 sm:py-24">
         <Container>
-          <div className="grid gap-6 pt-3 sm:grid-cols-2 xl:grid-cols-4">
+          {banners.length ? (
+            <div className="mb-12 grid gap-4">
+              {banners.map((offer) => (
+                <OfferBanner key={offer.id} offer={offer} packages={packages} skew={pricing.skew} onEnd={onOfferEnd} />
+              ))}
+            </div>
+          ) : null}
+          {ended ? (
+            <p role="status" className="glass mb-8 rounded-2xl p-4 text-center text-sm font-medium text-foreground">
+              {tr("انتهى العرض، والأسعار المعروضة الآن هي الأسعار الحالية.", "The offer has ended. The prices shown now are the current prices.")}
+            </p>
+          ) : null}
+          <div className="grid gap-6 pt-3 sm:grid-cols-2 xl:grid-cols-3">
             {packages.map((pkg) => (
-              <PackageCard key={pkg.id} pkg={pkg} />
+              <PackageCard key={pkg.id} pkg={pkg} live={priceOf(pkg)} skew={pricing.skew} onOfferEnd={onOfferEnd} />
             ))}
+          </div>
+
+          {packages.length > 1 ? (
+            <div className="mt-16">
+              <h2 className="mb-6 text-2xl font-extrabold text-foreground">{tr("مقارنة بين الباقات", "Compare the packages")}</h2>
+              <CompareTable packages={packages} priceOf={priceOf} />
+            </div>
+          ) : null}
+
+          <div className="mt-16">
+            <AddonsList />
           </div>
 
           <div className="glass mt-12 flex flex-col gap-5 rounded-3xl p-6 sm:p-8 lg:flex-row lg:items-center lg:justify-between">
@@ -50,8 +86,8 @@ function Pricing() {
                 </h2>
                 <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">
                   {tr(
-                    "الأسعار المعروضة هي أسعار بداية للباقات الجاهزة. أما المشروعات المخصصة فتُحدد تكلفتها ومدتها بعد مراجعة متطلباتك وإرسال عرض سعر واضح لتوافق عليه قبل بدء العمل.",
-                    "The prices shown are starting prices for the ready-made plans. For custom projects, cost and timeline are set after we review your requirements and send a clear quote for your approval before any work starts.",
+                    "الأسعار المعروضة للباقات كما هي موضحة. الدومين والاستضافة وتجديدهما خارج السعر ما لم تذكر الباقة غير ذلك. أما المشروعات المخصصة فتُحدد تكلفتها ومدتها بعد مراجعة متطلباتك وإرسال عرض سعر واضح لتوافق عليه قبل بدء العمل.",
+                    "Package prices are as shown. The domain, hosting and their renewal are outside the price unless a package says otherwise. For custom projects, cost and timeline are set after we review your requirements and send a clear quote for your approval before any work starts.",
                   )}
                 </p>
               </div>

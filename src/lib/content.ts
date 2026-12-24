@@ -32,16 +32,34 @@ export type Review = {
   comment: L;
 };
 
+export type PayMode = "cash" | "points" | "both";
 export type Package = {
   id: string;
   key: string;
   name: L;
+  tagline: L | null;
   description: L;
+  imageUrl: string | null;
   price: number | null;
   currency: string | null;
+  pointsPrice: number | null;
+  discountPercent: number;
+  paymentMode: PayMode;
+  pages: number | null;
+  revisions: number | null;
+  hosting: boolean;
+  domain: boolean;
   features: L[];
+  /** One flag per feature, in the same order: true marks a key feature shown with a highlight. */
+  featureKey: boolean[];
+  notIncluded: L[];
   popular: boolean;
   delivery: L | null;
+  supportDays: number | null;
+  /** True when the price is a starting point ("from"), fixed after the project scope is agreed. */
+  priceFrom: boolean;
+  badge: L | null;
+  cta: L | null;
 };
 
 export type Faq = { id: string; question: L; answer: L };
@@ -176,29 +194,76 @@ export function mapReview(row: Row, i: number): Review {
 }
 
 /** packages.delivery_days is a number of days; shown as "7 أيام" / "7 days". */
-export function deliveryFromDays(value: unknown): L | null {
+export function deliveryFromDays(value: unknown, max?: unknown): L | null {
   const days = Number(value);
   if (value === null || value === undefined || value === "" || !Number.isFinite(days) || days <= 0) return null;
   const n = Math.round(days);
+  const top = Math.round(Number(max));
+  if (max !== null && max !== undefined && Number.isFinite(top) && top > n)
+    return { ar: `${n}–${top} ${top <= 10 ? "أيام" : "يوم"} عمل`, en: `${n}–${top} working days` };
   const ar = n === 1 ? "يوم واحد" : n === 2 ? "يومان" : n <= 10 ? `${n} أيام` : `${n} يومًا`;
   return { ar, en: n === 1 ? "1 day" : `${n} days` };
 }
 
+const positive = (v: unknown): number | null => {
+  const n = v === null || v === undefined || v === "" ? NaN : Number(v);
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+
 export function mapPackage(row: Row, i: number): Package {
   const name = loc(row, "name", "title") ?? empty;
-  const rawPrice = row["price"] ?? row["starting_price"] ?? row["price_from"];
-  const price = rawPrice === null || rawPrice === undefined || rawPrice === "" ? null : Number(rawPrice);
+  const mode = row["payment_mode"];
+  const discount = Number(row["discount_percent"]);
+  // `<base>` holds the Arabic list and `<base>_en` the English one, matched line by line.
+  const pair = (base: string): L[] => {
+    const en = toArray(row[`${base}_en`]).map(text);
+    return locList({ list: row[base] }, "list").map((f, n) => {
+      const e = en[n];
+      return e ? { ar: f.ar, en: e } : f;
+    });
+  };
+  const features = pair("features");
+  const marks = toArray(row["features_key"]);
   return {
     id: rowId(row, i),
     key: (text(row["slug"]) ?? text(row["key"]) ?? name.en).toLowerCase(),
     name,
+    tagline: loc(row, "tagline"),
     description: loc(row, "description", "summary") ?? empty,
-    price: price !== null && Number.isFinite(price) && price > 0 ? price : null,
+    imageUrl: text(row["image_url"]) ?? null,
+    price: positive(row["price"] ?? row["starting_price"] ?? row["price_from"]),
     currency: text(row["currency"]) ?? null,
-    features: locList(row, "features"),
+    pointsPrice: positive(row["points_price"]),
+    discountPercent: Number.isFinite(discount) ? Math.min(100, Math.max(0, Math.round(discount))) : 0,
+    paymentMode: mode === "points" || mode === "both" ? mode : "cash",
+    pages: positive(row["pages_count"]),
+    revisions: positive(row["revision_rounds"]),
+    hosting: row["includes_hosting"] === true,
+    domain: row["includes_domain"] === true,
+    features,
+    featureKey: features.map((_, n) => marks[n] === true),
+    notIncluded: pair("not_included"),
     popular: row["is_popular"] === true || row["is_featured"] === true,
-    delivery: loc(row, "delivery_time", "delivery", "duration") ?? deliveryFromDays(row["delivery_days"]),
+    delivery: loc(row, "delivery_time", "delivery", "duration") ?? deliveryFromDays(row["delivery_days"], row["delivery_days_max"]),
+    supportDays: positive(row["support_days"]),
+    priceFrom: row["price_from"] === true,
+    badge: loc(row, "badge"),
+    cta: loc(row, "cta"),
   };
+}
+
+/** A price after the package's discount: money keeps two decimals, points round up (the database charges the same). */
+export function afterDiscount(value: number, percent: number, kind: "money" | "points"): number {
+  const cut = (value * (100 - Math.min(100, Math.max(0, percent)))) / 100;
+  return kind === "points" ? Math.ceil(cut) : Math.round(cut * 100) / 100;
+}
+
+/** The ways a customer may pay for a package: points only when the admin allowed them and set a points price. */
+export function payOptions(pkg: Pick<Package, "paymentMode" | "pointsPrice">): ("cash" | "points")[] {
+  const out: ("cash" | "points")[] = [];
+  if (pkg.paymentMode !== "points") out.push("cash");
+  if (pkg.paymentMode !== "cash" && pkg.pointsPrice !== null) out.push("points");
+  return out;
 }
 
 export function mapFaq(row: Row, i: number): Faq {

@@ -185,14 +185,15 @@ export const RULE_LABELS: Record<string, L> = {
   signup: { ar: "إنشاء حساب جديد", en: "Creating a new account" },
   profile_complete: { ar: "استكمال بيانات الملف الشخصي", en: "Completing your profile" },
   daily_login: { ar: "تسجيل الدخول اليومي", en: "Daily sign-in" },
-  referral_inviter: { ar: "دعوة عميل جديد (لصاحب الدعوة)", en: "Inviting a new customer (for the inviter)" },
-  referral_invited: { ar: "التسجيل عبر رابط دعوة (للعميل الجديد)", en: "Joining through an invite link (for the new customer)" },
   request_created: { ar: "إنشاء طلب موقع جديد", en: "Creating a new website request" },
   payment_paid: { ar: "اعتماد دفعة مدفوعة", en: "A payment marked as paid" },
   project_delivered: { ar: "تسليم المشروع بنجاح", en: "A project delivered successfully" },
 };
 const SOURCE_LABELS: Record<string, L> = {
   ...RULE_LABELS,
+  referral_inviter: { ar: "مكافأة إحالة عميل جديد", en: "Referral reward" },
+  referral_invited: { ar: "نقاط ترحيبية عبر رابط دعوة", en: "Welcome points from an invite link" },
+  referral_purchase: { ar: "مكافأة أول شراء لعميل مدعو", en: "Invited customer's first purchase bonus" },
   task: { ar: "مهمة", en: "Task" },
   code: { ar: "كود", en: "Code" },
   package: { ar: "باقة نقاط", en: "Points package" },
@@ -248,17 +249,22 @@ const ERRORS: Record<string, L> = {
   AP_PROOF_REQUIRED: { ar: "اكتب اسم حسابك أو ما يثبت تنفيذ المهمة.", en: "Enter your account name or proof that you did the task." },
   AP_TASK_UNAVAILABLE: { ar: "هذه المهمة غير متاحة الآن.", en: "This task is not available right now." },
   AP_TASK_DONE: { ar: "أرسلت هذه المهمة من قبل.", en: "You have already sent this task." },
-  AP_REFERRAL_INVALID: { ar: "رابط الدعوة غير صحيح.", en: "The invite link is not valid." },
-  AP_REFERRAL_LATE: { ar: "رابط الدعوة للحسابات الجديدة فقط.", en: "Invite links are for new accounts only." },
-  AP_REFERRAL_USED: { ar: "تم تسجيل دعوة لهذا الحساب من قبل.", en: "An invite was already recorded for this account." },
   AP_ALREADY_HANDLED: { ar: "تمت مراجعة هذا الطلب من قبل.", en: "This was already handled." },
   AP_REASON_REQUIRED: { ar: "اكتب سبب العملية.", en: "Enter the reason." },
+  PKG_UNAVAILABLE: { ar: "هذه الباقة غير متاحة الآن.", en: "This package is not available right now." },
+  PKG_PAY_MODE: { ar: "طريقة الدفع هذه غير متاحة لهذه الباقة.", en: "This way of paying is not available for this package." },
+  PKG_PRICE_CHANGED: { ar: "تغيّر سعر الباقة أو انتهى العرض. راجع السعر الحالي ثم أكّد الطلب من جديد.", en: "The package price changed or the offer ended. Check the current price, then confirm again." },
+  PKG_BAD_KEY: { ar: "تعذّر إرسال الطلب. أعد المحاولة.", en: "The order could not be sent. Please try again." },
+  REF_ALREADY_HANDLED: { ar: "تمت مراجعة هذه الإحالة من قبل.", en: "This referral was already handled." },
+  REF_REASON_REQUIRED: { ar: "اكتب سبب الرفض.", en: "Enter the reason for rejecting." },
+  REF_NOT_EXPIRED: { ar: "رابط الدعوة الحالي ما زال صالحًا.", en: "Your current invite link is still valid." },
+  REF_CODE_OFF: { ar: "رابط الدعوة الخاص بك متوقف. تواصل مع الدعم.", en: "Your invite link is switched off. Contact support." },
   AP_NOT_ALLOWED: { ar: "غير مصرح لك بهذه العملية.", en: "You are not allowed to do this." },
 };
 /** The message shown for a failed points action; unknown failures get a general one. */
 export function pointsError(cause: unknown): L {
   const message = cause instanceof Error ? cause.message : typeof cause === "object" && cause !== null && "message" in cause ? String(cause.message) : "";
-  const code = /AP_[A-Z_]+/.exec(message)?.[0];
+  const code = /(?:AP|PKG|REF)_[A-Z_]+/.exec(message)?.[0];
   return (code && ERRORS[code]) || { ar: "تعذّر تنفيذ العملية. حاول مرة أخرى.", en: "Could not complete this. Please try again." };
 }
 
@@ -387,12 +393,11 @@ export type ClientPoints = {
   offers: PointsOffer[];
   redemptions: Redemption[];
   codeUses: CodeUse[];
-  customerNumber: number | null;
 };
 
 export async function loadClientPoints(userId: string): Promise<ClientPoints> {
   const c = db();
-  const [settings, rules, wallet, transactions, tasks, submissions, services, packages, orders, offers, redemptions, codeUses, profile] = await Promise.all([
+  const [settings, rules, wallet, transactions, tasks, submissions, services, packages, orders, offers, redemptions, codeUses] = await Promise.all([
     c.from("at_point_settings").select("*").eq("id", 1).maybeSingle(),
     c.from("at_point_earn_rules").select("*"),
     c.from("at_point_wallets").select("*").eq("user_id", userId).maybeSingle(),
@@ -405,7 +410,6 @@ export async function loadClientPoints(userId: string): Promise<ClientPoints> {
     c.from("at_point_offers").select("*").eq("is_active", true),
     c.from("at_point_redemptions").select("*").eq("user_id", userId).order("created_at", latest).limit(100),
     c.from("at_point_code_uses").select("*").eq("user_id", userId).order("created_at", latest).limit(100),
-    c.from("profiles").select("customer_number").eq("id", userId).maybeSingle(),
   ]);
   return {
     settings: one<PointsSettings>(settings),
@@ -420,11 +424,10 @@ export async function loadClientPoints(userId: string): Promise<ClientPoints> {
     offers: rows<PointsOffer>(offers),
     redemptions: rows<Redemption>(redemptions),
     codeUses: rows<CodeUse>(codeUses),
-    customerNumber: one<{ customer_number: number }>(profile)?.customer_number ?? null,
   };
 }
 
-export type AdminPoints = Omit<ClientPoints, "wallet" | "customerNumber"> & { wallets: Wallet[]; codes: PointsCode[]; overview: Overview };
+export type AdminPoints = Omit<ClientPoints, "wallet"> & { wallets: Wallet[]; codes: PointsCode[]; overview: Overview };
 
 export async function loadAdminPoints(): Promise<AdminPoints> {
   const c = db();
@@ -465,14 +468,13 @@ export async function loadAdminPoints(): Promise<AdminPoints> {
 }
 
 // ---------- actions (each one is checked again in the database) ----------
-async function call<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+export async function call<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await db().rpc(fn, args);
   if (error) throw new Error(error.message);
   return data as T;
 }
 export const claimDaily = () => call<number>("at_point_claim_daily");
 export const claimProfile = () => call<number>("at_point_claim_profile");
-export const claimReferral = (customerNumber: number) => call<number>("at_point_claim_referral", { p_customer_number: customerNumber });
 export const submitTask = (taskId: string, proof: string) => call<string>("at_point_submit_task", { p_task: taskId, p_proof: proof });
 export const quoteService = (serviceId: string, code: string) => call<Quote>("at_point_quote", { p_service: serviceId, p_code: code });
 export const redeemService = (serviceId: string, details: string, code: string, requestKey: string) =>
@@ -501,33 +503,20 @@ export async function deletePointsRow(table: PointsTable, id: string) {
   if (error) throw new Error(error.message);
 }
 
-// ---------- invite links ----------
-const REF_KEY = "atp1-ref";
-export const inviteLink = (origin: string, customerNumber: number) => `${origin}/signup?ref=${customerNumber}`;
-/** Remembers the inviter from an invite link until the new customer first signs in. */
-export function rememberInvite(search: string) {
-  const ref = new URLSearchParams(search).get("ref");
-  if (ref && /^\d{1,15}$/.test(ref)) {
-    try {
-      localStorage.setItem(REF_KEY, ref);
-    } catch {
-      // storage unavailable: the invite is simply not recorded
-    }
+// ---------- admin forms ----------
+export type Draft = Record<string, string | boolean | string[]>;
+/** The stored values for a filled form: empty text becomes null, numbers, dates and lists are parsed. */
+export function fromDraft(fields: { key: string; type: string }[], draft: Draft): Record<string, unknown> {
+  const values: Record<string, unknown> = {};
+  for (const f of fields) {
+    const raw = draft[f.key];
+    const text = typeof raw === "string" ? raw.trim() : "";
+    if (f.type === "bool") values[f.key] = raw === true;
+    else if (f.type === "lines") values[f.key] = text.split("\n").map((l) => l.trim()).filter(Boolean);
+    else if (f.type === "multi") values[f.key] = Array.isArray(raw) && raw.length ? raw : null;
+    else if (f.type === "number") values[f.key] = text === "" || !Number.isFinite(Number(text)) ? null : Number(text);
+    else if (f.type === "datetime") values[f.key] = text === "" || Number.isNaN(Date.parse(text)) ? null : new Date(text).toISOString();
+    else values[f.key] = text || null;
   }
-}
-/** Records the remembered invite once; the database refuses old accounts, self-invites and repeats. */
-export async function claimRememberedInvite() {
-  let ref: string | null = null;
-  try {
-    ref = localStorage.getItem(REF_KEY);
-    if (ref) localStorage.removeItem(REF_KEY);
-  } catch {
-    return;
-  }
-  if (!ref) return;
-  try {
-    await claimReferral(Number(ref));
-  } catch (cause) {
-    console.warn("[points] invite not recorded:", cause);
-  }
+  return values;
 }

@@ -1140,6 +1140,422 @@ export type Database = {
         }
         Relationships: []
       }
+      creator_access: {
+        Row: {
+          creator_id: string
+          expires_at: string
+          issued_at: string
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          creator_id: string
+          expires_at: string
+          issued_at?: string
+          token_hash: string
+        }
+        Update: {
+          creator_id?: string
+          expires_at?: string
+          issued_at?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "creator_access_creator_id_fkey"
+            columns: ["creator_id"]
+            isOneToOne: true
+            referencedRelation: "creators"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      creator_attributions: {
+        Row: {
+          client_id: string
+          created_at: string
+          creator_id: string
+          first_creator_id: string
+          first_source: string | null
+          first_touch_at: string
+          last_creator_id: string
+          last_source: string | null
+          last_touch_at: string
+          method: string
+          new_account: boolean
+          registered_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          creator_id: string
+          first_creator_id: string
+          first_source?: string | null
+          first_touch_at: string
+          last_creator_id: string
+          last_source?: string | null
+          last_touch_at: string
+          method: string
+          new_account: boolean
+          registered_at: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          creator_id?: string
+          first_creator_id?: string
+          first_source?: string | null
+          first_touch_at?: string
+          last_creator_id?: string
+          last_source?: string | null
+          last_touch_at?: string
+          method?: string
+          new_account?: boolean
+          registered_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "creator_attributions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "creator_attributions_creator_id_fkey"
+            columns: ["creator_id"]
+            isOneToOne: false
+            referencedRelation: "creators"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "creator_attributions_first_creator_id_fkey"
+            columns: ["first_creator_id"]
+            isOneToOne: false
+            referencedRelation: "creators"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "creator_attributions_last_creator_id_fkey"
+            columns: ["last_creator_id"]
+            isOneToOne: false
+            referencedRelation: "creators"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      creator_audit_logs: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          creator_id: string | null
+          details: NonNullable<Json>
+          entity_id: string | null
+          id: number
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          creator_id?: string | null
+          details?: NonNullable<Json>
+          entity_id?: string | null
+          id?: never
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          creator_id?: string | null
+          details?: NonNullable<Json>
+          entity_id?: string | null
+          id?: never
+        }
+        Relationships: []
+      }
+      creator_private: {
+        Row: {
+          id: number
+          ip_salt: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: number
+          ip_salt?: string
+        }
+        Update: {
+          id?: number
+          ip_salt?: string
+        }
+        Relationships: []
+      }
+      creator_requests: {
+        Row: {
+          client_id: string
+          code_creator_id: string | null
+          created_at: string
+          creator_id: string
+          discount_code: string | null
+          discount_percent: number | null
+          request_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          code_creator_id?: string | null
+          created_at?: string
+          creator_id: string
+          discount_code?: string | null
+          discount_percent?: number | null
+          request_id: string
+        }
+        Update: {
+          client_id?: string
+          code_creator_id?: string | null
+          created_at?: string
+          creator_id?: string
+          discount_code?: string | null
+          discount_percent?: number | null
+          request_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "creator_requests_code_creator_id_fkey"
+            columns: ["code_creator_id"]
+            isOneToOne: false
+            referencedRelation: "creators"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "creator_requests_creator_id_fkey"
+            columns: ["creator_id"]
+            isOneToOne: false
+            referencedRelation: "creators"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "creator_requests_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: true
+            referencedRelation: "requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      creator_sales: {
+        Row: {
+          amount: number
+          client_id: string
+          commission_amount: number
+          commission_percent: number
+          confirmed_at: string
+          confirmed_by: string | null
+          cost: number
+          created_at: string
+          creator_id: string
+          currency: string | null
+          payment_id: string
+          project_id: string | null
+          request_id: string | null
+          reversed_at: string | null
+          reversed_by: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          client_id: string
+          commission_amount: number
+          commission_percent: number
+          confirmed_at: string
+          confirmed_by?: string | null
+          cost?: number
+          created_at?: string
+          creator_id: string
+          currency?: string | null
+          payment_id: string
+          project_id?: string | null
+          request_id?: string | null
+          reversed_at?: string | null
+          reversed_by?: string | null
+          status?: string
+        }
+        Update: {
+          amount?: number
+          client_id?: string
+          commission_amount?: number
+          commission_percent?: number
+          confirmed_at?: string
+          confirmed_by?: string | null
+          cost?: number
+          created_at?: string
+          creator_id?: string
+          currency?: string | null
+          payment_id?: string
+          project_id?: string | null
+          request_id?: string | null
+          reversed_at?: string | null
+          reversed_by?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "creator_sales_creator_id_fkey"
+            columns: ["creator_id"]
+            isOneToOne: false
+            referencedRelation: "creators"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      creator_settings: {
+        Row: {
+          id: number
+          suspend_disables_code: boolean
+          suspend_disables_link: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: number
+          suspend_disables_code?: boolean
+          suspend_disables_link?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: number
+          suspend_disables_code?: boolean
+          suspend_disables_link?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      creator_visits: {
+        Row: {
+          client_id: string | null
+          created_at: string
+          creator_id: string
+          id: number
+          ip_hash: string | null
+          landing_path: string | null
+          source: string | null
+          visitor_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id?: string | null
+          created_at?: string
+          creator_id: string
+          id?: never
+          ip_hash?: string | null
+          landing_path?: string | null
+          source?: string | null
+          visitor_key: string
+        }
+        Update: {
+          client_id?: string | null
+          created_at?: string
+          creator_id?: string
+          id?: never
+          ip_hash?: string | null
+          landing_path?: string | null
+          source?: string | null
+          visitor_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "creator_visits_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "creator_visits_creator_id_fkey"
+            columns: ["creator_id"]
+            isOneToOne: false
+            referencedRelation: "creators"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      creators: {
+        Row: {
+          attribution_days: number
+          claimed_at: string | null
+          commission_percent: number
+          contact: string | null
+          created_at: string
+          created_by: string | null
+          discount_code: string
+          discount_percent: number
+          id: string
+          link_revoked: boolean
+          name: string
+          platform: string
+          ref_code: string
+          social_url: string | null
+          status: string
+          updated_at: string
+          user_id: string | null
+          creator_code_active: boolean | null
+          creator_link_active: boolean | null
+        }
+        ComputedFields: "creator_code_active" | "creator_link_active"
+        Insert: {
+          attribution_days?: number
+          claimed_at?: string | null
+          commission_percent?: number
+          contact?: string | null
+          created_at?: string
+          created_by?: string | null
+          discount_code: string
+          discount_percent?: number
+          id?: string
+          link_revoked?: boolean
+          name: string
+          platform?: string
+          ref_code: string
+          social_url?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          attribution_days?: number
+          claimed_at?: string | null
+          commission_percent?: number
+          contact?: string | null
+          created_at?: string
+          created_by?: string | null
+          discount_code?: string
+          discount_percent?: number
+          id?: string
+          link_revoked?: boolean
+          name?: string
+          platform?: string
+          ref_code?: string
+          social_url?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "creators_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customer_business_profiles: {
         Row: {
           about: string | null
@@ -1373,34 +1789,382 @@ export type Database = {
         }
         Relationships: []
       }
-      packages: {
+      package_addons: {
         Row: {
-          delivery_days: number | null
-          features: Json | null
+          created_at: string
+          currency: string
           id: string
-          is_published: boolean | null
-          name: string
-          price: number | null
-          revision_rounds: number | null
+          is_published: boolean
+          price: number
+          price_from: boolean
+          sort_order: number
+          title_ar: string
+          title_en: string | null
         }
         ComputedFields: never
         Insert: {
-          delivery_days?: number | null
-          features?: Json | null
+          created_at?: string
+          currency?: string
           id?: string
-          is_published?: boolean | null
-          name: string
-          price?: number | null
-          revision_rounds?: number | null
+          is_published?: boolean
+          price: number
+          price_from?: boolean
+          sort_order?: number
+          title_ar: string
+          title_en?: string | null
         }
         Update: {
-          delivery_days?: number | null
-          features?: Json | null
+          created_at?: string
+          currency?: string
           id?: string
+          is_published?: boolean
+          price?: number
+          price_from?: boolean
+          sort_order?: number
+          title_ar?: string
+          title_en?: string | null
+        }
+        Relationships: []
+      }
+      package_orders: {
+        Row: {
+          addons: NonNullable<Json>
+          created_at: string
+          currency: string | null
+          discount_percent: number
+          id: string
+          order_number: number
+          package_id: string | null
+          package_name: string
+          pay_method: string
+          points_paid: number
+          price: number | null
+          promotion_id: string | null
+          refunded: boolean
+          regular_price: number | null
+          request_id: string | null
+          request_key: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          addons?: NonNullable<Json>
+          created_at?: string
+          currency?: string | null
+          discount_percent?: number
+          id?: string
+          order_number?: never
+          package_id?: string | null
+          package_name: string
+          pay_method: string
+          points_paid?: number
+          price?: number | null
+          promotion_id?: string | null
+          refunded?: boolean
+          regular_price?: number | null
+          request_id?: string | null
+          request_key: string
+          user_id: string
+        }
+        Update: {
+          addons?: NonNullable<Json>
+          created_at?: string
+          currency?: string | null
+          discount_percent?: number
+          id?: string
+          order_number?: never
+          package_id?: string | null
+          package_name?: string
+          pay_method?: string
+          points_paid?: number
+          price?: number | null
+          promotion_id?: string | null
+          refunded?: boolean
+          regular_price?: number | null
+          request_id?: string | null
+          request_key?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "package_orders_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "package_orders_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "package_orders_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      package_price_log: {
+        Row: {
+          changed_by: string | null
+          created_at: string
+          field: string
+          id: string
+          new_value: number | null
+          note: string | null
+          old_value: number | null
+          package_id: string | null
+          package_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_by?: string | null
+          created_at?: string
+          field: string
+          id?: string
+          new_value?: number | null
+          note?: string | null
+          old_value?: number | null
+          package_id?: string | null
+          package_name: string
+        }
+        Update: {
+          changed_by?: string | null
+          created_at?: string
+          field?: string
+          id?: string
+          new_value?: number | null
+          note?: string | null
+          old_value?: number | null
+          package_id?: string | null
+          package_name?: string
+        }
+        Relationships: []
+      }
+      package_promotion_items: {
+        Row: {
+          created_at: string
+          id: string
+          package_id: string
+          promo_price: number
+          promotion_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          package_id: string
+          promo_price: number
+          promotion_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          package_id?: string
+          promo_price?: number
+          promotion_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "package_promotion_items_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "package_promotion_items_promotion_id_fkey"
+            columns: ["promotion_id"]
+            isOneToOne: false
+            referencedRelation: "package_promotions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      package_promotions: {
+        Row: {
+          accent: string
+          badge_ar: string | null
+          badge_en: string | null
+          countdown: string
+          created_at: string
+          description_ar: string | null
+          description_en: string | null
+          ends_at: string | null
+          id: string
+          is_active: boolean
+          max_orders: number | null
+          name: string
+          orders_count: number
+          show_banner: boolean
+          starts_at: string
+          style: string
+          title_ar: string | null
+          title_en: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          accent?: string
+          badge_ar?: string | null
+          badge_en?: string | null
+          countdown?: string
+          created_at?: string
+          description_ar?: string | null
+          description_en?: string | null
+          ends_at?: string | null
+          id?: string
+          is_active?: boolean
+          max_orders?: number | null
+          name: string
+          orders_count?: number
+          show_banner?: boolean
+          starts_at?: string
+          style?: string
+          title_ar?: string | null
+          title_en?: string | null
+          updated_at?: string
+        }
+        Update: {
+          accent?: string
+          badge_ar?: string | null
+          badge_en?: string | null
+          countdown?: string
+          created_at?: string
+          description_ar?: string | null
+          description_en?: string | null
+          ends_at?: string | null
+          id?: string
+          is_active?: boolean
+          max_orders?: number | null
+          name?: string
+          orders_count?: number
+          show_banner?: boolean
+          starts_at?: string
+          style?: string
+          title_ar?: string | null
+          title_en?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      packages: {
+        Row: {
+          badge_ar: string | null
+          badge_en: string | null
+          created_at: string
+          cta_ar: string | null
+          cta_en: string | null
+          currency: string
+          delivery_days: number | null
+          delivery_days_max: number | null
+          description_ar: string | null
+          description_en: string | null
+          discount_percent: number
+          features: Json | null
+          features_en: NonNullable<Json>
+          features_key: NonNullable<Json>
+          id: string
+          image_url: string | null
+          includes_domain: boolean
+          includes_hosting: boolean
+          is_featured: boolean
+          is_published: boolean | null
+          name: string
+          name_en: string | null
+          not_included: NonNullable<Json>
+          not_included_en: NonNullable<Json>
+          pages_count: number | null
+          payment_mode: string
+          points_price: number | null
+          price: number | null
+          price_from: boolean
+          referral_bonus_points: number | null
+          revision_rounds: number | null
+          sort_order: number
+          support_days: number | null
+          tagline_ar: string | null
+          tagline_en: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          badge_ar?: string | null
+          badge_en?: string | null
+          created_at?: string
+          cta_ar?: string | null
+          cta_en?: string | null
+          currency?: string
+          delivery_days?: number | null
+          delivery_days_max?: number | null
+          description_ar?: string | null
+          description_en?: string | null
+          discount_percent?: number
+          features?: Json | null
+          features_en?: NonNullable<Json>
+          features_key?: NonNullable<Json>
+          id?: string
+          image_url?: string | null
+          includes_domain?: boolean
+          includes_hosting?: boolean
+          is_featured?: boolean
+          is_published?: boolean | null
+          name: string
+          name_en?: string | null
+          not_included?: NonNullable<Json>
+          not_included_en?: NonNullable<Json>
+          pages_count?: number | null
+          payment_mode?: string
+          points_price?: number | null
+          price?: number | null
+          price_from?: boolean
+          referral_bonus_points?: number | null
+          revision_rounds?: number | null
+          sort_order?: number
+          support_days?: number | null
+          tagline_ar?: string | null
+          tagline_en?: string | null
+        }
+        Update: {
+          badge_ar?: string | null
+          badge_en?: string | null
+          created_at?: string
+          cta_ar?: string | null
+          cta_en?: string | null
+          currency?: string
+          delivery_days?: number | null
+          delivery_days_max?: number | null
+          description_ar?: string | null
+          description_en?: string | null
+          discount_percent?: number
+          features?: Json | null
+          features_en?: NonNullable<Json>
+          features_key?: NonNullable<Json>
+          id?: string
+          image_url?: string | null
+          includes_domain?: boolean
+          includes_hosting?: boolean
+          is_featured?: boolean
           is_published?: boolean | null
           name?: string
+          name_en?: string | null
+          not_included?: NonNullable<Json>
+          not_included_en?: NonNullable<Json>
+          pages_count?: number | null
+          payment_mode?: string
+          points_price?: number | null
           price?: number | null
+          price_from?: boolean
+          referral_bonus_points?: number | null
           revision_rounds?: number | null
+          sort_order?: number
+          support_days?: number | null
+          tagline_ar?: string | null
+          tagline_en?: string | null
         }
         Relationships: []
       }
@@ -1408,6 +2172,8 @@ export type Database = {
         Row: {
           amount: number
           client_id: string
+          confirmed_at: string | null
+          confirmed_by: string | null
           created_at: string | null
           currency: string | null
           gateway_ref: string | null
@@ -1421,6 +2187,8 @@ export type Database = {
         Insert: {
           amount: number
           client_id: string
+          confirmed_at?: string | null
+          confirmed_by?: string | null
           created_at?: string | null
           currency?: string | null
           gateway_ref?: string | null
@@ -1433,6 +2201,8 @@ export type Database = {
         Update: {
           amount?: number
           client_id?: string
+          confirmed_at?: string | null
+          confirmed_by?: string | null
           created_at?: string | null
           currency?: string | null
           gateway_ref?: string | null
@@ -1604,6 +2374,238 @@ export type Database = {
           },
         ]
       }
+      referral_campaigns: {
+        Row: {
+          created_at: string
+          ends_at: string | null
+          id: string
+          inviter_points: number
+          is_active: boolean
+          name: string
+          starts_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          ends_at?: string | null
+          id?: string
+          inviter_points: number
+          is_active?: boolean
+          name: string
+          starts_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          ends_at?: string | null
+          id?: string
+          inviter_points?: number
+          is_active?: boolean
+          name?: string
+          starts_at?: string | null
+        }
+        Relationships: []
+      }
+      referral_codes: {
+        Row: {
+          code: string
+          is_active: boolean
+          issued_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          is_active?: boolean
+          issued_at?: string
+          user_id: string
+        }
+        Update: {
+          code?: string
+          is_active?: boolean
+          issued_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referral_codes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      referral_settings: {
+        Row: {
+          first_purchase_points: number
+          id: number
+          inviter_points: number
+          is_enabled: boolean
+          link_valid_days: number | null
+          manual_review: boolean
+          max_per_user: number | null
+          require_confirmed: boolean
+          terms_ar: string | null
+          terms_en: string | null
+          updated_at: string
+          updated_by: string | null
+          welcome_enabled: boolean
+          welcome_points: number
+        }
+        ComputedFields: never
+        Insert: {
+          first_purchase_points?: number
+          id?: number
+          inviter_points?: number
+          is_enabled?: boolean
+          link_valid_days?: number | null
+          manual_review?: boolean
+          max_per_user?: number | null
+          require_confirmed?: boolean
+          terms_ar?: string | null
+          terms_en?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          welcome_enabled?: boolean
+          welcome_points?: number
+        }
+        Update: {
+          first_purchase_points?: number
+          id?: number
+          inviter_points?: number
+          is_enabled?: boolean
+          link_valid_days?: number | null
+          manual_review?: boolean
+          max_per_user?: number | null
+          require_confirmed?: boolean
+          terms_ar?: string | null
+          terms_en?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          welcome_enabled?: boolean
+          welcome_points?: number
+        }
+        Relationships: []
+      }
+      referral_visits: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          owner_id: string
+          source: string | null
+          visitor_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          owner_id: string
+          source?: string | null
+          visitor_key: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          owner_id?: string
+          source?: string | null
+          visitor_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referral_visits_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      referrals: {
+        Row: {
+          campaign_id: string | null
+          code: string
+          decided_at: string | null
+          decided_by: string | null
+          id: string
+          invited_id: string
+          owner_id: string
+          points: number
+          purchase_at: string | null
+          purchase_points: number
+          reason: string | null
+          referral_number: number
+          registered_at: string
+          source: string | null
+          status: string
+          visited_at: string | null
+          welcome_points: number
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id?: string | null
+          code: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          invited_id: string
+          owner_id: string
+          points?: number
+          purchase_at?: string | null
+          purchase_points?: number
+          reason?: string | null
+          referral_number?: never
+          registered_at?: string
+          source?: string | null
+          status?: string
+          visited_at?: string | null
+          welcome_points?: number
+        }
+        Update: {
+          campaign_id?: string | null
+          code?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          invited_id?: string
+          owner_id?: string
+          points?: number
+          purchase_at?: string | null
+          purchase_points?: number
+          reason?: string | null
+          referral_number?: never
+          registered_at?: string
+          source?: string | null
+          status?: string
+          visited_at?: string | null
+          welcome_points?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referrals_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "referral_campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referrals_invited_id_fkey"
+            columns: ["invited_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referrals_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       requests: {
         Row: {
           admin_notes: string | null
@@ -1615,6 +2617,7 @@ export type Database = {
           description: string | null
           design_prefs: Json | null
           id: string
+          package_id: string | null
           quoted_days: number | null
           quoted_price: number | null
           rejection_reason: string | null
@@ -1636,6 +2639,7 @@ export type Database = {
           description?: string | null
           design_prefs?: Json | null
           id?: string
+          package_id?: string | null
           quoted_days?: number | null
           quoted_price?: number | null
           rejection_reason?: string | null
@@ -1656,6 +2660,7 @@ export type Database = {
           description?: string | null
           design_prefs?: Json | null
           id?: string
+          package_id?: string | null
           quoted_days?: number | null
           quoted_price?: number | null
           rejection_reason?: string | null
@@ -1666,7 +2671,15 @@ export type Database = {
           title?: string
           updated_at?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "requests_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "packages"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       reviews: {
         Row: {
@@ -1952,10 +2965,6 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
-      at_point_claim_referral: {
-        Args: { p_customer_number: number }
-        Returns: number
-      }
       at_point_notify: {
         Args: { p_body: string; p_title: string; p_user: string }
         Returns: undefined
@@ -1999,8 +3008,181 @@ export type Database = {
         Args: { p_proof: string; p_task: string }
         Returns: string
       }
+      creator_admin_confirm_payment: {
+        Args: { p_payment: string }
+        Returns: undefined
+      }
+      creator_admin_create: {
+        Args: {
+          p_commission: number
+          p_contact: string
+          p_days: number
+          p_discount: number
+          p_discount_code?: string
+          p_name: string
+          p_platform: string
+          p_ref_code?: string
+          p_social_url: string
+          p_status: string
+        }
+        Returns: Json
+      }
+      creator_admin_detail: { Args: { p_creator: string }; Returns: Json }
+      creator_admin_new_access: { Args: { p_id: string }; Returns: string }
+      creator_admin_overview: {
+        Args: { p_from?: string; p_to?: string }
+        Returns: Json
+      }
+      creator_admin_revoke_access: {
+        Args: { p_id: string }
+        Returns: undefined
+      }
+      creator_admin_set_cost: {
+        Args: { p_cost: number; p_payment: string }
+        Returns: undefined
+      }
+      creator_admin_set_link: {
+        Args: { p_id: string; p_revoked: boolean }
+        Returns: undefined
+      }
+      creator_admin_set_settings: {
+        Args: { p_code: boolean; p_link: boolean }
+        Returns: undefined
+      }
+      creator_admin_set_status: {
+        Args: { p_id: string; p_status: string }
+        Returns: undefined
+      }
+      creator_admin_suggest: {
+        Args: { p_discount: number; p_name: string }
+        Returns: Json
+      }
+      creator_admin_update: {
+        Args: {
+          p_commission: number
+          p_contact: string
+          p_days: number
+          p_discount: number
+          p_discount_code: string
+          p_id: string
+          p_name: string
+          p_platform: string
+          p_ref_code: string
+          p_social_url: string
+        }
+        Returns: undefined
+      }
+      creator_attach: { Args: { p_visitor?: string }; Returns: boolean }
+      creator_check_code: { Args: { p_code: string }; Returns: Json }
+      creator_claim: { Args: { p_token: string }; Returns: boolean }
+      creator_code_active: {
+        Args: {
+          p_creator: Omit<
+            Database["public"]["Tables"]["creators"]["Row"],
+            Database["public"]["Tables"]["creators"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
+      creator_gen: {
+        Args: { p_discount: number; p_name: string }
+        Returns: Record<string, unknown>
+      }
+      creator_issue_access: { Args: { p_creator: string }; Returns: string }
+      creator_link_active: {
+        Args: {
+          p_creator: Omit<
+            Database["public"]["Tables"]["creators"]["Row"],
+            Database["public"]["Tables"]["creators"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
+      creator_log: {
+        Args: {
+          p_action: string
+          p_creator: string
+          p_details: Json
+          p_entity: string
+        }
+        Returns: undefined
+      }
+      creator_my_dashboard: { Args: Record<PropertyKey, never>; Returns: Json }
+      creator_rand: { Args: { p_len: number }; Returns: string }
+      creator_require_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      creator_resolve: { Args: { p_user: string }; Returns: undefined }
+      creator_slug: { Args: { p_name: string }; Returns: string }
+      creator_track_visit: {
+        Args: {
+          p_path?: string
+          p_ref: string
+          p_source?: string
+          p_visitor: string
+        }
+        Returns: undefined
+      }
+      creator_use_code: {
+        Args: { p_code: string; p_request_number: string }
+        Returns: Json
+      }
+      creator_validate: {
+        Args: {
+          p_commission: number
+          p_contact: string
+          p_days: number
+          p_discount: number
+          p_name: string
+          p_platform: string
+          p_social_url: string
+        }
+        Returns: undefined
+      }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      pricing_public: { Args: Record<PropertyKey, never>; Returns: Json }
       public_site_stats: { Args: Record<PropertyKey, never>; Returns: Json }
+      referral_admin_decide: {
+        Args: { p_approve: boolean; p_id: string; p_reason: string }
+        Returns: undefined
+      }
+      referral_finalize: { Args: { p_id: string }; Returns: undefined }
+      referral_first_purchase: {
+        Args: { p_package: string; p_user: string }
+        Returns: undefined
+      }
+      referral_grant: {
+        Args: { p_admin: string; p_id: string }
+        Returns: undefined
+      }
+      referral_new_code: { Args: Record<PropertyKey, never>; Returns: string }
+      referral_overview: { Args: Record<PropertyKey, never>; Returns: Json }
+      referral_register: {
+        Args: {
+          p_code: string
+          p_confirmed: boolean
+          p_user: string
+          p_visitor: string
+        }
+        Returns: undefined
+      }
+      referral_renew_code: { Args: Record<PropertyKey, never>; Returns: string }
+      referral_track_visit: {
+        Args: { p_code: string; p_source: string; p_visitor: string }
+        Returns: boolean
+      }
+      website_package_order: {
+        Args: {
+          p_addons?: string[]
+          p_details: string
+          p_expected_price?: number
+          p_package: string
+          p_pay: string
+          p_request_key: string
+        }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never

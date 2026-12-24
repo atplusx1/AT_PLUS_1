@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Loader2, MailCheck } from "lucide-react";
+import { Gift, Loader2, MailCheck } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { AuthShell } from "@/components/auth-shell";
 import { btn, Field, Notice } from "@/components/ui-kit";
@@ -7,11 +7,17 @@ import { authErrorMessage, NOT_CONFIGURED, useSession } from "@/lib/auth";
 import { usePrefs, type L } from "@/lib/preferences";
 import { seo } from "@/lib/seo";
 import { pendingClaimToken, visitorKey } from "@/lib/creators";
-import { rememberInvite } from "@/lib/points";
+import { captureInvite, forgetInvite, inviteSignupData } from "@/lib/referrals";
 import { supabase } from "@/lib/supabase";
 
 export const Route = createFileRoute("/signup")({
   head: () => ({ meta: seo("إنشاء حساب جديد", "أنشئ حسابك في AT_PLUS_1 وابدأ مشروعك الرقمي.") }),
+  validateSearch: (search: Record<string, unknown>): { ref?: string; src?: string } => {
+    const out: { ref?: string; src?: string } = {};
+    if (typeof search["ref"] === "string" || typeof search["ref"] === "number") out.ref = String(search["ref"]).slice(0, 20);
+    if (typeof search["src"] === "string") out.src = search["src"].slice(0, 40);
+    return out;
+  },
   component: Signup,
 });
 
@@ -30,7 +36,10 @@ function Signup() {
   const [resent, setResent] = useState(false);
   const [pendingAccountUserId, setPendingAccountUserId] = useState<string | null>(null);
 
-  useEffect(() => rememberInvite(window.location.search), []);
+  const [invited, setInvited] = useState(false);
+  useEffect(() => {
+    void captureInvite(window.location.search).then(setInvited);
+  }, []);
 
   useEffect(() => {
     if (pendingAccountUserId && session?.user.id === pendingAccountUserId) {
@@ -56,7 +65,7 @@ function Signup() {
       const { data, error: authError } = await supabase.auth.signUp({
         email: cleanEmail,
         password,
-        options: { emailRedirectTo: window.location.origin, data: { full_name: name.trim(), ...(visitorKey(false) ? { cr_visitor: visitorKey(false) } : {}) } },
+        options: { emailRedirectTo: window.location.origin, data: { full_name: name.trim(), ...inviteSignupData(), ...(visitorKey(false) ? { cr_visitor: visitorKey(false) } : {}) } },
       });
       if (authError) {
         setError(authErrorMessage(authError.message));
@@ -71,6 +80,7 @@ function Signup() {
         setAlreadyRegistered(true);
         return;
       }
+      forgetInvite();
       if (data.session) {
         setPendingAccountUserId(data.session.user.id);
         return;
@@ -162,6 +172,15 @@ function Signup() {
       }
     >
       <form onSubmit={onSubmit} noValidate className="grid gap-5">
+        {invited ? (
+          <p role="status" className="flex items-start gap-3 rounded-xl border border-primary/30 bg-primary/10 p-3 text-sm leading-relaxed text-foreground">
+            <Gift className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+            {tr(
+              "تمت دعوتك من أحد عملائنا. أكمل إنشاء حسابك من هنا ليُحتسب تسجيلك ضمن دعوته.",
+              "You were invited by one of our customers. Finish creating your account here so your sign-up counts towards their invite.",
+            )}
+          </p>
+        ) : null}
         <Field id="name" label={tr("الاسم الكامل", "Full name")} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={100} />
         <Field id="email" type="email" dir="ltr" label={tr("البريد الإلكتروني", "Email")} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" maxLength={255} />
         <Field id="password" type="password" dir="ltr" label={tr("كلمة المرور", "Password")} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />

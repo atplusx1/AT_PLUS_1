@@ -15,6 +15,7 @@ import {
   LogOut,
   Menu,
   MessageCircle,
+  Gift,
   Package,
   Search,
   ShieldCheck,
@@ -25,7 +26,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AdminAi } from "@/components/admin-ai";
 import { AdminContent } from "@/components/admin-content";
 import { AdminCreators } from "@/components/admin-creators";
+import { AdminPackages } from "@/components/admin-packages";
 import { AdminPoints } from "@/components/admin-points";
+import { AdminReferrals } from "@/components/admin-referrals";
 import { AdminDashboardHome } from "@/components/admin-dashboard";
 import {
   AdminClients,
@@ -56,9 +59,11 @@ const adminNav = [
   ["requests", "إدارة الطلبات", "Requests", ClipboardList],
   ["projects", "إدارة المشروعات", "Projects", Layers],
   ["clients", "إدارة العملاء", "Clients", Users],
-  ["content", "الخدمات والباقات ومعرض الأعمال", "Services, packages & portfolio", Package],
+  ["content", "الخدمات ومعرض الأعمال", "Services & portfolio", Layers],
+  ["packages", "إدارة باقات المواقع", "Website Packages Management", Package],
   ["points", "إدارة AT_POINT", "AT_POINT Management", Coins],
   ["creators", "إدارة المسوّقين", "Creator Management", Megaphone],
+  ["referrals", "إدارة الإحالات", "Referral Management", Gift],
   ["finance", "المدفوعات والفواتير", "Payments & invoices", CircleDollarSign],
   ["messages", "المحادثات", "Messages", MessageCircle],
   ["support", "الدعم الفني", "Support", Headset],
@@ -314,6 +319,8 @@ function AdminDashboard() {
           {active === "content" ? <AdminContent /> : null}
           {active === "points" ? <AdminPoints clients={dashboard.clients} /> : null}
           {active === "creators" ? <AdminCreators clients={dashboard.clients} /> : null}
+          {active === "packages" ? <AdminPackages clients={dashboard.clients} /> : null}
+          {active === "referrals" ? <AdminReferrals clients={dashboard.clients} /> : null}
           {active === "ai" ? <AdminAi data={dashboard} adminId={session.user.id} token={session.access_token} usage={usage} reloadUsage={reloadUsage} /> : null}
         </div>
 
