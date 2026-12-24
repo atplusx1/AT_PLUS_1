@@ -6,6 +6,7 @@ import { btn, Field, Notice } from "@/components/ui-kit";
 import { authErrorMessage, NOT_CONFIGURED, useSession } from "@/lib/auth";
 import { usePrefs, type L } from "@/lib/preferences";
 import { seo } from "@/lib/seo";
+import { pendingClaimToken, visitorKey } from "@/lib/creators";
 import { rememberInvite } from "@/lib/points";
 import { supabase } from "@/lib/supabase";
 
@@ -33,7 +34,7 @@ function Signup() {
 
   useEffect(() => {
     if (pendingAccountUserId && session?.user.id === pendingAccountUserId) {
-      void navigate({ to: "/account" });
+      void navigate({ to: pendingClaimToken() ? "/creator/claim" : "/account" });
     }
   }, [navigate, pendingAccountUserId, session]);
 
@@ -55,7 +56,7 @@ function Signup() {
       const { data, error: authError } = await supabase.auth.signUp({
         email: cleanEmail,
         password,
-        options: { emailRedirectTo: window.location.origin, data: { full_name: name.trim() } },
+        options: { emailRedirectTo: window.location.origin, data: { full_name: name.trim(), ...(visitorKey(false) ? { cr_visitor: visitorKey(false) } : {}) } },
       });
       if (authError) {
         setError(authErrorMessage(authError.message));

@@ -22,6 +22,8 @@ import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as ApiAiChatRouteImport } from './routes/api/ai-chat'
+import { Route as CreatorIndexRouteImport } from './routes/creator.index'
+import { Route as CreatorClaimRouteImport } from './routes/creator.claim'
 import { Route as LegalSlugRouteImport } from './routes/legal.$slug'
 import { Route as ServicesIndexRouteImport } from './routes/services.index'
 import { Route as ServicesSlugRouteImport } from './routes/services.$slug'
@@ -91,6 +93,16 @@ const ApiAiChatRoute = ApiAiChatRouteImport.update({
   path: '/api/ai-chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CreatorIndexRoute = CreatorIndexRouteImport.update({
+  id: '/creator/',
+  path: '/creator/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CreatorClaimRoute = CreatorClaimRouteImport.update({
+  id: '/creator/claim',
+  path: '/creator/claim',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LegalSlugRoute = LegalSlugRouteImport.update({
   id: '/legal/$slug',
   path: '/legal/$slug',
@@ -121,8 +133,10 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/api/ai-chat': typeof ApiAiChatRoute
+  '/creator/claim': typeof CreatorClaimRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/services/$slug': typeof ServicesSlugRoute
+  '/creator/': typeof CreatorIndexRoute
   '/services/': typeof ServicesIndexRoute
 }
 export interface FileRoutesByTo {
@@ -139,8 +153,10 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/api/ai-chat': typeof ApiAiChatRoute
+  '/creator/claim': typeof CreatorClaimRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/services/$slug': typeof ServicesSlugRoute
+  '/creator': typeof CreatorIndexRoute
   '/services': typeof ServicesIndexRoute
 }
 export interface FileRoutesById {
@@ -158,8 +174,10 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/api/ai-chat': typeof ApiAiChatRoute
+  '/creator/claim': typeof CreatorClaimRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/services/$slug': typeof ServicesSlugRoute
+  '/creator/': typeof CreatorIndexRoute
   '/services/': typeof ServicesIndexRoute
 }
 export interface FileRouteTypes {
@@ -178,8 +196,10 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/api/ai-chat'
+    | '/creator/claim'
     | '/legal/$slug'
     | '/services/$slug'
+    | '/creator/'
     | '/services/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -196,8 +216,10 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/api/ai-chat'
+    | '/creator/claim'
     | '/legal/$slug'
     | '/services/$slug'
+    | '/creator'
     | '/services'
   id:
     | '__root__'
@@ -214,8 +236,10 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/api/ai-chat'
+    | '/creator/claim'
     | '/legal/$slug'
     | '/services/$slug'
+    | '/creator/'
     | '/services/'
   fileRoutesById: FileRoutesById
 }
@@ -233,8 +257,10 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SignupRoute: typeof SignupRoute
   ApiAiChatRoute: typeof ApiAiChatRoute
+  CreatorClaimRoute: typeof CreatorClaimRoute
   LegalSlugRoute: typeof LegalSlugRoute
   ServicesSlugRoute: typeof ServicesSlugRoute
+  CreatorIndexRoute: typeof CreatorIndexRoute
   ServicesIndexRoute: typeof ServicesIndexRoute
 }
 
@@ -331,6 +357,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAiChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/creator/': {
+      id: '/creator/'
+      path: '/creator'
+      fullPath: '/creator/'
+      preLoaderRoute: typeof CreatorIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/creator/claim': {
+      id: '/creator/claim'
+      path: '/creator/claim'
+      fullPath: '/creator/claim'
+      preLoaderRoute: typeof CreatorClaimRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/legal/$slug': {
       id: '/legal/$slug'
       path: '/legal/$slug'
@@ -369,8 +409,10 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SignupRoute: SignupRoute,
   ApiAiChatRoute: ApiAiChatRoute,
+  CreatorClaimRoute: CreatorClaimRoute,
   LegalSlugRoute: LegalSlugRoute,
   ServicesSlugRoute: ServicesSlugRoute,
+  CreatorIndexRoute: CreatorIndexRoute,
   ServicesIndexRoute: ServicesIndexRoute,
 }
 export const routeTree = rootRouteImport

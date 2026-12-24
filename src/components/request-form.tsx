@@ -1,5 +1,6 @@
 import { FileText, ImageIcon, Paperclip, Pencil, Trash2, UploadCloud } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { applyDiscountCode, checkDiscountCode, creatorError } from "@/lib/creators";
 import { usePrefs } from "@/lib/preferences";
 import {
   attachmentUrl,
@@ -230,6 +231,29 @@ export function RequestForm({ userId, onCreated }: { userId: string; onCreated: 
   const [fileError, setFileError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [code, setCode] = useState("");
+  // What the last check said about the typed code: the discount it gives, or that it is not valid.
+  const [codeState, setCodeState] = useState<{ code: string; percent: number | null } | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [sent, setSent] = useState<string | null>(null);
+  const cleanCode = code.trim().toUpperCase();
+
+  const checkCode = async (): Promise<number | null> => {
+    if (!cleanCode) return null;
+    setChecking(true);
+    try {
+      const result = await checkDiscountCode(cleanCode);
+      const percent = result.ok ? Number(result.percent ?? 0) : null;
+      setCodeState({ code: cleanCode, percent });
+      return percent;
+    } catch (cause) {
+      console.error("[client portal] discount code check failed:", cause instanceof Error ? cause.message : cause);
+      setCodeState({ code: cleanCode, percent: null });
+      return null;
+    } finally {
+      setChecking(false);
+    }
+  };
 
   useEffect(() => {
     let live = true;
@@ -288,7 +312,23 @@ export function RequestForm({ userId, onCreated }: { userId: string; onCreated: 
     }
     setSaving(true);
     try {
-      await createClientRequest(userId, { ...form, budgetMin: min, budgetMax: max }, files);
+      // A typed code is checked before anything is sent, so a wrong one never costs the customer a second request.
+      if (cleanCode && (codeState?.code === cleanCode ? codeState.percent : await checkCode()) === null) {
+        setError(tr("كود الخصم غير صالح. صحّحه أو احذفه ثم أرسل الطلب.", "The discount code is not valid. Fix it or clear it, then send the request."));
+        return;
+      }
+      const requestNumber = await createClientRequest(userId, { ...form, budgetMin: min, budgetMax: max }, files);
+      if (cleanCode) {
+        try {
+          const applied = await applyDiscountCode(requestNumber, cleanCode);
+          setSent(tr(`تم إرسال طلبك وتطبيق خصم ${Number(applied.percent)}%.`, `Your request was sent with a ${Number(applied.percent)}% discount.`));
+        } catch (cause) {
+          console.error("[client portal] discount code not applied:", cause instanceof Error ? cause.message : cause);
+          const reason = creatorError(cause);
+          setSent(tr(`تم إرسال طلبك، لكن لم يُطبَّق كود الخصم: ${reason.ar}`, `Your request was sent, but the discount code was not applied: ${reason.en}`));
+        }
+        return;
+      }
       onCreated();
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "";
@@ -302,6 +342,20 @@ export function RequestForm({ userId, onCreated }: { userId: string; onCreated: 
       setSaving(false);
     }
   };
+
+  if (sent) {
+    return (
+      <section className={card}>
+        <h2 className="text-xl font-bold">{tr("طلب خدمة جديدة", "New service request")}</h2>
+        <p role="status" className="mt-4 rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-4 text-sm text-emerald-100">
+          {sent}
+        </p>
+        <button type="button" onClick={onCreated} className={`${primary} mt-4`}>
+          {tr("عرض طلباتي", "View my requests")}
+        </button>
+      </section>
+    );
+  }
 
   return (
     <section className={card}>
@@ -368,6 +422,38 @@ export function RequestForm({ userId, onCreated }: { userId: string; onCreated: 
                   </li>
                 ))}
               </ul>
+            ) : null}
+          </div>
+        </Group>
+
+        <Group title={tr("٧. كود الخصم (اختياري)", "7. Discount code (optional)")}>
+          <div className="grid gap-2 text-sm lg:col-span-2">
+            <label htmlFor="request-discount-code">{tr("كود الخصم", "Discount code")}</label>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:max-w-md">
+              <input
+                id="request-discount-code"
+                dir="ltr"
+                maxLength={24}
+                autoComplete="off"
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                className={`${input} font-mono`}
+              />
+              <button
+                type="button"
+                disabled={!cleanCode || checking}
+                onClick={() => void checkCode()}
+                className="inline-flex h-11 items-center rounded-xl border border-[#64d9ff]/40 px-4 text-sm text-[#b9ecff] hover:bg-[#64d9ff]/10 disabled:opacity-50"
+              >
+                {checking ? tr("جارٍ التحقق...", "Checking...") : tr("تحقق", "Check")}
+              </button>
+            </div>
+            {codeState && codeState.code === cleanCode ? (
+              codeState.percent === null ? (
+                <p role="alert" className="text-sm text-red-300">{tr("كود غير صالح", "Invalid code")}</p>
+              ) : (
+                <p role="status" className="text-sm text-emerald-300">{tr(`خصم ${codeState.percent}%`, `${codeState.percent}% discount`)}</p>
+              )
             ) : null}
           </div>
         </Group>
