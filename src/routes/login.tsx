@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { isAdminAccount } from "@/lib/admin-data";
 import { AuthShell } from "@/components/auth-shell";
 import { btn, Field, Notice } from "@/components/ui-kit";
+import { pendingClaimToken } from "@/lib/creators";
 import { authErrorMessage, NOT_CONFIGURED, useSession } from "@/lib/auth";
 import { usePrefs, type L } from "@/lib/preferences";
 import { seo } from "@/lib/seo";
@@ -29,6 +30,11 @@ function Login() {
   useEffect(() => {
     if (pendingAccountUserId && session?.user.id === pendingAccountUserId) {
       // Only chooses the landing page; the database decides what an account may read.
+      // A creator who came from an invite link goes back to finish linking the dashboard.
+      if (pendingClaimToken()) {
+        void navigate({ to: "/creator/claim" });
+        return;
+      }
       isAdminAccount(pendingAccountUserId)
         .catch(() => false)
         .then((admin) => void navigate({ to: admin ? "/admin" : "/account" }));

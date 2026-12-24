@@ -17,7 +17,8 @@ import { AuthLinkNotice } from "../components/auth-link-notice";
 import { RouteNotFound } from "../components/sections";
 import { PREFS_BOOT_SCRIPT, PreferencesProvider } from "../lib/preferences";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { AuthProvider } from "../lib/auth";
+import { AuthProvider, useSession } from "../lib/auth";
+import { attachCreatorVisitor, trackCreatorVisit } from "../lib/creators";
 import { AssistantProvider, AssistantWidget } from "../components/assistant";
 
 function NotFoundComponent() {
@@ -98,6 +99,20 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorComponent,
 });
 
+/** Records a visit that came through a creator's ?ref= link, then ties it to the account once someone signs in. */
+function CreatorTracker() {
+  const { session } = useSession();
+  const userId = session?.user.id;
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  useEffect(() => {
+    void trackCreatorVisit();
+  }, [pathname]);
+  useEffect(() => {
+    if (userId) void attachCreatorVisitor(userId);
+  }, [userId]);
+  return null;
+}
+
 function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="ar" dir="rtl" className="dark" suppressHydrationWarning>
@@ -119,6 +134,8 @@ function RootComponent() {
   const isPortal =
     pathname === "/account" ||
     pathname.startsWith("/account/") ||
+    pathname === "/creator" ||
+    pathname === "/creator/" ||
     pathname === "/admin" ||
     pathname.startsWith("/admin/");
 
@@ -127,6 +144,7 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <PreferencesProvider>
         <AuthProvider>
+          <CreatorTracker />
           <AssistantProvider>
           <div className="flex min-h-screen flex-col">
             {!isPortal ? <Navbar /> : null}

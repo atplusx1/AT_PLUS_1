@@ -57,8 +57,9 @@ describe("points waiting for approval", () => {
 
 describe("codes", () => {
   it("generates the requested number of different codes with the prefix", () => {
-    let i = 0;
-    const codes = generateCodes(25, "ramadan 26", () => i++ % 32);
+    // A repeating 0..31 counter only ever yields 16 different codes, so the generator would never finish.
+    let seed = 7;
+    const codes = generateCodes(25, "ramadan 26", (max) => (seed = (seed * 1103515245 + 12345) % 2147483648) % max);
     expect(new Set(codes).size).toBe(25);
     expect(codes.every((c) => /^RAMADAN26-[A-Z2-9]{10}$/.test(c))).toBe(true);
   });

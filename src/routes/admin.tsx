@@ -11,6 +11,7 @@ import {
   Home,
   Inbox,
   Layers,
+  Megaphone,
   LogOut,
   Menu,
   MessageCircle,
@@ -23,6 +24,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AdminAi } from "@/components/admin-ai";
 import { AdminContent } from "@/components/admin-content";
+import { AdminCreators } from "@/components/admin-creators";
 import { AdminPoints } from "@/components/admin-points";
 import { AdminDashboardHome } from "@/components/admin-dashboard";
 import {
@@ -56,6 +58,7 @@ const adminNav = [
   ["clients", "إدارة العملاء", "Clients", Users],
   ["content", "الخدمات والباقات ومعرض الأعمال", "Services, packages & portfolio", Package],
   ["points", "إدارة AT_POINT", "AT_POINT Management", Coins],
+  ["creators", "إدارة المسوّقين", "Creator Management", Megaphone],
   ["finance", "المدفوعات والفواتير", "Payments & invoices", CircleDollarSign],
   ["messages", "المحادثات", "Messages", MessageCircle],
   ["support", "الدعم الفني", "Support", Headset],
@@ -310,6 +313,7 @@ function AdminDashboard() {
           {active === "inbox" ? <AdminInbox {...props} /> : null}
           {active === "content" ? <AdminContent /> : null}
           {active === "points" ? <AdminPoints clients={dashboard.clients} /> : null}
+          {active === "creators" ? <AdminCreators clients={dashboard.clients} /> : null}
           {active === "ai" ? <AdminAi data={dashboard} adminId={session.user.id} token={session.access_token} usage={usage} reloadUsage={reloadUsage} /> : null}
         </div>
 
