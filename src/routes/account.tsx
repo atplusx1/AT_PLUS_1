@@ -49,6 +49,10 @@ import { statusLabel } from "@/lib/status";
 
 export const Route = createFileRoute("/account")({
   head: () => ({ meta: seo("حساب العميل", "إدارة الطلبات والمشروعات والفواتير في AT_PLUS_1.") }),
+  validateSearch: (search: Record<string, unknown>): { section?: string } => {
+    const section = search["section"];
+    return typeof section === "string" && section ? { section } : {};
+  },
   component: AccountDashboard,
 });
 
@@ -75,7 +79,8 @@ function AccountDashboard() {
   const { tr } = usePrefs();
   const { session, loading } = useSession();
   const navigate = useNavigate();
-  const [active, setActive] = useState("overview");
+  const { section } = Route.useSearch();
+  const [active, setActive] = useState(() => (section && clientNav.some(([key]) => key === section) ? section : "overview"));
   const [mobileOpen, setMobileOpen] = useState(false);
   const [dashboard, setDashboard] = useState<ClientDashboardData | null>(null);
   const [dataError, setDataError] = useState<string | null>(null);
