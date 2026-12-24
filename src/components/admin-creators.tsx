@@ -860,6 +860,87 @@ export function AdminCreators({ clients }: { clients: { id: string; full_name: s
               void createAction.run(() => createCreator(value)).then((result) => {
                 if (!result) return;
                 setCreated(result);
-                setFormKey((k)
+                setFormKey((k) => k + 1);
+              });
+            }}
+          />
+        </section>
+      ) : null}
 
-... [truncated — file is 54568 bytes, showing first 51200]
+      {tab === "audit" ? (
+        <section className={glass}>
+          <h2 className="mb-4 text-lg font-bold">{tr("سجل التدقيق", "Audit log")}</h2>
+          {logs.length ? (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[760px]">
+                <thead>
+                  <tr>
+                    <th className={th}>{tr("الوقت", "Time")}</th>
+                    <th className={th}>{tr("الإجراء", "Action")}</th>
+                    <th className={th}>{tr("المسوّق", "Creator")}</th>
+                    <th className={th}>{tr("بواسطة", "By")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {logs.map((log) => (
+                    <tr key={log.id} className="border-t border-white/[0.06]">
+                      <td className={`${td} whitespace-nowrap text-slate-300`}>{when(log.created_at)}</td>
+                      <td className={td}>{pick(AUDIT_LABELS[log.action] ?? { ar: log.action, en: log.action })}</td>
+                      <td className={td}>{data.rows.find((r) => r.id === log.creator_id)?.name ?? "—"}</td>
+                      <td className={td}>{nameOf(log.actor_id)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <Empty>{tr("لا توجد عمليات مسجّلة بعد.", "No recorded actions yet.")}</Empty>
+          )}
+        </section>
+      ) : null}
+
+      {tab === "settings" ? (
+        <section className={`${glass} grid max-w-2xl gap-4`}>
+          <h2 className="text-lg font-bold">{tr("إعدادات المسوّقين", "Creator settings")}</h2>
+          <label className="flex items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1 size-4"
+              checked={settings.suspend_disables_link}
+              onChange={(e) => setSettingsDraft({ ...settings, suspend_disables_link: e.target.checked })}
+            />
+            <span>{tr("إيقاف المسوّق يعطّل رابط الإحالة الخاص به", "Suspending a creator disables their referral link")}</span>
+          </label>
+          <label className="flex items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1 size-4"
+              checked={settings.suspend_disables_code}
+              onChange={(e) => setSettingsDraft({ ...settings, suspend_disables_code: e.target.checked })}
+            />
+            <span>{tr("إيقاف المسوّق يعطّل كود الخصم الخاص به", "Suspending a creator disables their discount code")}</span>
+          </label>
+          <ActionStatus action={action} />
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={action.busy || !settingsDraft}
+              onClick={() => {
+                if (!settingsDraft) return;
+                void action.run(async () => { await saveCreatorSettings(settingsDraft); return true; }, { ar: "تم حفظ الإعدادات.", en: "Settings saved." }).then((ok) => {
+                  if (ok !== undefined) setSettingsDraft(null);
+                });
+              }}
+              className={primary}
+            >
+              {tr("حفظ الإعدادات", "Save settings")}
+            </button>
+            {settingsDraft ? (
+              <button type="button" onClick={() => setSettingsDraft(null)} className={outline}>{tr("إلغاء", "Cancel")}</button>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+    </div>
+  );
+}

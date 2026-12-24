@@ -301,7 +301,7 @@ export async function updateRequestDetails(row: SavedRequest, form: RequestForm,
 }
 
 /** Uploads the attachments, then saves the request; nothing is left behind when either step fails. */
-export async function createClientRequest(userId: string, form: RequestForm, files: File[]) {
+export async function createClientRequest(userId: string, form: RequestForm, files: File[]): Promise<string> {
   if (!supabase) throw new Error("Supabase is not configured.");
   const bucket = supabase.storage.from(REQUEST_BUCKET);
   const folder = `${userId}/${crypto.randomUUID()}`;
@@ -319,15 +319,17 @@ export async function createClientRequest(userId: string, form: RequestForm, fil
     }
     attachments.push({ path, name: file.name.slice(0, 200), size: file.size, kind: isImageUpload(file) ? "image" : "file" });
   }
+  const requestNumber = `REQ-${crypto.randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase()}`;
   const { error } = await supabase.from("requests").insert({
     client_id: userId,
-    request_number: `REQ-${crypto.randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase()}`,
+    request_number: requestNumber,
     ...requestColumns(form, attachments),
   });
   if (error) {
     await cleanUp();
     throw new Error(error.message);
   }
+  return requestNumber;
 }
 
 /** A link to one attachment that works for ten minutes, for its owner or an admin. */
